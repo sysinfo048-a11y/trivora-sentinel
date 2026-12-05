@@ -177,6 +177,135 @@
   animation: signalPulseMove 2.2s linear infinite;
 }
 
+/* Balanced Porcelain Light Mode Override System (html.light-mode) */
+html.light-mode,
+html.light-mode body {
+  background-color: #eef2f7;
+  color: #0f172a;
+}
+
+html.light-mode .theme-velvet,
+html.light-mode .theme-cosmos,
+html.light-mode .theme-oceanic,
+html.light-mode .theme-obsidian {
+  background-color: #eef2f7 !important;
+  background-image:
+    radial-gradient(95% 55% at 12% -5%, rgba(56, 189, 248, 0.22) 0%, transparent 58%),
+    radial-gradient(80% 50% at 90% 102%, rgba(249, 115, 22, 0.14) 0%, transparent 56%),
+    linear-gradient(145deg, #f8fafc 0%, #eef2f7 52%, #e2e8f0 100%) !important;
+  color: #0f172a !important;
+}
+
+html.light-mode .bg-arch-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+}
+
+html.light-mode .glass-card {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(15, 23, 42, 0.11) !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.07) !important;
+}
+
+html.light-mode .glass-card-hover:hover {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-color: rgba(37, 99, 235, 0.28) !important;
+}
+
+html.light-mode .glass-sidebar {
+  background: rgba(255, 255, 255, 0.88) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+}
+
+html.light-mode .glass-topbar {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+}
+
+html.light-mode .glass-inset {
+  background: rgba(241, 245, 249, 0.90) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+}
+
+html.light-mode .text-white:not(.btn-solid-cta):not(.btn-solid-cta *),
+html.light-mode .text-slate-100:not(.btn-solid-cta *),
+html.light-mode .text-zinc-100:not(.btn-solid-cta *) {
+  color: #0f172a !important;
+}
+
+html.light-mode .text-slate-200,
+html.light-mode .text-zinc-200,
+html.light-mode .text-zinc-300 {
+  color: #334155 !important;
+}
+
+html.light-mode .text-slate-300,
+html.light-mode .text-slate-400,
+html.light-mode .text-zinc-400,
+html.light-mode .text-zinc-500 {
+  color: #475569 !important;
+}
+
+html.light-mode .text-emerald-300,
+html.light-mode .text-emerald-200,
+html.light-mode .text-emerald-400 {
+  color: #047857 !important;
+}
+
+html.light-mode .text-sky-300,
+html.light-mode .text-sky-200,
+html.light-mode .text-sky-100 {
+  color: #0369a1 !important;
+}
+
+html.light-mode .text-amber-300,
+html.light-mode .text-amber-200,
+html.light-mode .text-amber-100 {
+  color: #b45309 !important;
+}
+
+html.light-mode .text-red-300,
+html.light-mode .text-red-200,
+html.light-mode .text-red-100,
+html.light-mode .text-red-400 {
+  color: #b91c1c !important;
+}
+
+html.light-mode .text-violet-200,
+html.light-mode .text-violet-100,
+html.light-mode .text-violet-300 {
+  color: #6d28d9 !important;
+}
+
+html.light-mode .text-orange-100,
+html.light-mode .text-orange-200 {
+  color: #c2410c !important;
+}
+
+html.light-mode [class*="border-white/"] {
+  border-color: rgba(15, 23, 42, 0.13) !important;
+}
+
+html.light-mode [class*="divide-white/"] > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(15, 23, 42, 0.10) !important;
+}
+
+html.light-mode svg text {
+  fill: #475569 !important;
+}
+
+html.light-mode svg line[stroke*="255,255,255"] {
+  stroke: rgba(15, 23, 42, 0.10) !important;
+}
+
+html.light-mode ::-webkit-scrollbar-track {
+  background: #e2e8f0;
+}
+html.light-mode ::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.25);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-view-enter,
   .animate-card-enter,

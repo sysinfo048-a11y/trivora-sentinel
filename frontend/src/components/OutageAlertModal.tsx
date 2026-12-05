@@ -118,8 +118,8 @@ export const OutageAlertModal: React.FC<Props> = ({
   if (isResolvedView && displayInc) {
     const ver = displayInc.verification;
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4">
-        <div className="w-full max-w-[600px] max-h-[92vh] overflow-y-auto rounded-[16px] bg-[#0E1311] border-2 border-emerald-500/75 shadow-[0_0_80px_rgba(16,185,129,0.3)]">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4">
+        <div className="w-full max-w-[600px] max-h-[92vh] overflow-y-auto rounded-[16px] glass-card border-2 border-emerald-400/75 shadow-[0_0_80px_rgba(16,185,129,0.28)]">
           <div className="px-5 py-4 border-b border-emerald-500/30 bg-emerald-500/10 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 flex items-center justify-center shrink-0">
@@ -190,7 +190,7 @@ export const OutageAlertModal: React.FC<Props> = ({
                 <a
                   href={api.getReportUrl(displayInc.id)}
                   download={`postmortem-${displayInc.id}.md`}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[12.5px] font-semibold flex items-center gap-1.5"
+                  className="btn-solid-cta px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[12.5px] font-semibold flex items-center gap-1.5"
                 >
                   <Download className="w-4 h-4" />
                   <span>Download Summary Report (.md)</span>
@@ -201,7 +201,7 @@ export const OutageAlertModal: React.FC<Props> = ({
                     closeResolvedReport();
                     onOpenFullDrawer(displayInc);
                   }}
-                  className="px-3.5 py-2 rounded-lg bg-[#1A221E] hover:bg-[#222D28] border border-white/10 text-[12px] font-medium text-zinc-200 cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg glass-inset hover:bg-white/15 text-[12px] font-medium text-white cursor-pointer"
                 >
                   Full Report View
                 </button>
@@ -337,9 +337,9 @@ export const OutageAlertModal: React.FC<Props> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4">
       <div
-        className={`w-full max-w-[620px] max-h-[92vh] overflow-y-auto rounded-[16px] bg-[#110E10] border-2 shadow-2xl ${
+        className={`w-full max-w-[620px] max-h-[92vh] overflow-y-auto rounded-[16px] glass-card border-2 shadow-2xl ${
           isWarningOnly
             ? "border-amber-500/80 shadow-[0_0_80px_rgba(245,158,11,0.35)]"
             : "border-red-500/80 shadow-[0_0_90px_rgba(239,68,68,0.45)]"
@@ -465,7 +465,7 @@ export const OutageAlertModal: React.FC<Props> = ({
                   if (activeKey) setMinimizedForKey(activeKey);
                   onOpenFullDrawer(targetInc);
                 }}
-                className="px-3.5 py-2 rounded-lg bg-[#1A1A22] hover:bg-[#24242F] border border-white/10 text-[12px] font-medium text-zinc-200 flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 rounded-lg glass-inset hover:bg-white/15 text-[12px] font-medium text-white flex items-center gap-1.5 cursor-pointer"
               >
                 <Activity className="w-3.5 h-3.5 text-[#38BDF8]" />
                 <span>See Step-by-Step Details</span>
@@ -484,7 +484,7 @@ export const OutageAlertModal: React.FC<Props> = ({
                 type="button"
                 disabled={healing}
                 onClick={handleHeal}
-                className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:from-[#d65020] hover:to-[#ea670c] text-white text-[13px] font-semibold shadow-[0_0_28px_rgba(232,93,42,0.5)] flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="btn-solid-cta px-5 py-2.5 rounded-lg bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:from-[#d65020] hover:to-[#ea670c] text-white text-[13px] font-semibold shadow-[0_0_28px_rgba(232,93,42,0.5)] flex items-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <Play className="w-4 h-4 fill-white" />
                 <span>

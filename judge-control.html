@@ -273,6 +273,48 @@
       border: 1px solid rgba(148, 163, 184, 0.18);
       margin-top: 12px;
     }
+    html.light-mode body {
+      background-color: #eef2f7 !important;
+      background-image:
+        radial-gradient(95% 55% at 12% -5%, rgba(56, 189, 248, 0.22) 0%, transparent 58%),
+        radial-gradient(80% 50% at 90% 102%, rgba(249, 115, 22, 0.14) 0%, transparent 56%),
+        linear-gradient(145deg, #f8fafc 0%, #eef2f7 52%, #e2e8f0 100%) !important;
+      color: #0f172a;
+    }
+    html.light-mode .glass-card {
+      background: rgba(255, 255, 255, 0.88);
+      border-color: rgba(15, 23, 42, 0.12);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+    html.light-mode .slider-row,
+    html.light-mode .switch-row,
+    html.light-mode .log-box,
+    html.light-mode .input {
+      background: rgba(241, 245, 249, 0.92);
+      border-color: rgba(15, 23, 42, 0.12);
+      color: #0f172a;
+    }
+    html.light-mode .sub,
+    html.light-mode .metric-label,
+    html.light-mode .metric-note,
+    html.light-mode .conn-bar label {
+      color: #475569 !important;
+    }
+    html.light-mode .btn,
+    html.light-mode .pill {
+      background: rgba(15, 23, 42, 0.06);
+      border-color: rgba(15, 23, 42, 0.16);
+      color: #0f172a;
+    }
+    html.light-mode .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      border-color: transparent;
+    }
+    html.light-mode .btn-ok { background: rgba(16,185,129,0.16); color: #065f46; border-color: rgba(16,185,129,0.45); }
+    html.light-mode .btn-warn { background: rgba(245,158,11,0.16); color: #92400e; border-color: rgba(245,158,11,0.45); }
+    html.light-mode .btn-crit { background: rgba(239,68,68,0.16); color: #991b1b; border-color: rgba(239,68,68,0.45); }
+    html.light-mode .slider-num { color: #0369a1; }
   </style>
 </head>
 <body class="theme-velvet">
@@ -287,7 +329,8 @@
         </div>
       </div>
       <div class="nav-actions">
-        <button id="btnThemeCycle" type="button" class="btn">Sky Silk</button>
+        <button id="btnModeToggle" type="button" class="btn">☀ Light</button>
+        <button id="btnThemeCycle" type="button" class="btn">Carbon Sky</button>
         <a id="openSentinelLink" href="/" target="_blank" rel="noreferrer" class="btn">Open Sentinel UI</a>
         <a id="openStoreLink" href="https://nuve-store-sucj.onrender.com" target="_blank" rel="noreferrer" class="btn">Open Nuvé Store</a>
         <button id="btnResetAll" type="button" class="btn btn-ok">✓ Restore Healthy</button>
@@ -452,6 +495,17 @@
     let currentAutoFault = null;
     let isDragging = false;
     let currentTheme = localStorage.getItem("sentinel_bg_theme") || "velvet";
+    let currentColorMode = localStorage.getItem("sentinel_color_mode") || "dark";
+    const modeBtn = document.getElementById("btnModeToggle");
+
+    function applyColorMode(mode) {
+      currentColorMode = mode === "light" ? "light" : "dark";
+      document.documentElement.classList.toggle("light-mode", currentColorMode === "light");
+      modeBtn.textContent = currentColorMode === "light" ? "🌙 Dark" : "☀ Light";
+      localStorage.setItem("sentinel_color_mode", currentColorMode);
+    }
+
+    modeBtn.onclick = () => applyColorMode(currentColorMode === "dark" ? "light" : "dark");
 
     function applyTheme(id) {
       const found = THEMES.find((t) => t.id === id) || THEMES[0];
@@ -468,6 +522,7 @@
     };
 
     function initConnection() {
+      applyColorMode(currentColorMode);
       applyTheme(currentTheme);
       const savedUrl = localStorage.getItem("judge_sentinel_url");
       const savedTok = localStorage.getItem("sentinel_demo_token") || sessionStorage.getItem("sentinel_demo_token") || "";

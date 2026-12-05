@@ -31,6 +31,7 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  Sun,
   TrendingUp,
   Volume2,
   VolumeX,
@@ -110,6 +111,20 @@ export function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [liveStreaming, setLiveStreaming] = useState<boolean>(true);
+  const [colorMode, setColorMode] = useState<"dark" | "light">(() => {
+    const saved = localStorage.getItem("sentinel_color_mode");
+    return saved === "light" ? "light" : "dark";
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("light-mode", colorMode === "light");
+    localStorage.setItem("sentinel_color_mode", colorMode);
+  }, [colorMode]);
+
+  const toggleColorMode = () => {
+    setColorMode((m) => (m === "dark" ? "light" : "dark"));
+  };
+
   const [bgTheme, setBgTheme] = useState<"velvet" | "cosmos" | "oceanic" | "obsidian">(() => {
     const saved = localStorage.getItem("sentinel_bg_theme");
     return saved === "cosmos" || saved === "oceanic" || saved === "obsidian" ? saved : "velvet";
@@ -454,6 +469,16 @@ export function App() {
       if (cmd.includes("slider") || cmd.includes("control panel")) {
         speakOut("Opening Judge Telemetry Sliders.");
         window.open("/control", "_blank", "noreferrer");
+        return;
+      }
+      if (cmd.includes("light mode") || cmd.includes("bright")) {
+        setColorMode("light");
+        speakOut("Switched to Light Mode.");
+        return;
+      }
+      if (cmd.includes("dark mode")) {
+        setColorMode("dark");
+        speakOut("Switched to Dark Mode.");
         return;
       }
       if (cmd.includes("theme") || cmd.includes("sunset") || cmd.includes("emerald") || cmd.includes("aurora")) {
@@ -1054,6 +1079,20 @@ export function App() {
 
             <button
               type="button"
+              onClick={toggleColorMode}
+              title={colorMode === "dark" ? "Switch to Clean Light Mode" : "Switch to Carbon Dark Mode"}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/12 hover:bg-white/20 border border-white/25 text-[11px] font-semibold text-white transition-all cursor-pointer shadow-[0_2px_10px_rgba(0,0,0,0.16)]"
+            >
+              {colorMode === "dark" ? (
+                <Sun className="w-3.5 h-3.5 text-amber-300" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 text-sky-300" />
+              )}
+              <span className="hidden sm:inline">{colorMode === "dark" ? "Light" : "Dark"}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={cycleTheme}
               title="Switch transparent glass background color theme"
               className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/12 hover:bg-white/20 border border-white/25 text-[11px] font-semibold text-white transition-all cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.2)]"
@@ -1280,7 +1319,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setShowSimModal(true)}
-                className="h-8 px-3 rounded-[8px] bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:brightness-110 text-white text-[12px] font-semibold flex items-center gap-1.5 transition-all shadow-[0_0_18px_rgba(249,115,22,0.35)] cursor-pointer"
+                className="btn-solid-cta h-8 px-3 rounded-[8px] bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:brightness-110 text-white text-[12px] font-semibold flex items-center gap-1.5 transition-all shadow-[0_0_18px_rgba(249,115,22,0.35)] cursor-pointer"
               >
                 <Zap className="w-3.5 h-3.5 fill-white" />
                 <span>Test Failure</span>
