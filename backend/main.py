@@ -465,19 +465,29 @@ class ChatRequest(BaseModel):
 class ApiKeyRequest(BaseModel):
     apiKey: str = Field(default="", max_length=256)
     baseUrl: str = ""
-    model: str = "gemini-3.5-flash-lite"
+    model: str = "gemma-4-31b-it"
 
 
 @app.post("/api/settings/apikey", dependencies=[Depends(auth.require_demo_token)])
 def save_api_key(req: ApiKeyRequest, request: Request) -> dict:
     validated_url = auth.validate_llm_base_url(req.baseUrl)
+    target_url = (validated_url or runtime.base_url).lower()
     key_clean = req.apiKey.strip()
     if key_clean:
         if len(key_clean) < 8:
             raise HTTPException(400, "API key must be at least 8 characters")
         runtime.api_key = key_clean
-    elif not runtime.api_key:
-        raise HTTPException(400, "API key is required when no active key is configured")
+        if "adaptionlabs.ai" in target_url:
+            runtime.adaption_api_key = key_clean
+        elif "googleapis.com" in target_url:
+            runtime.gemini_api_key = key_clean
+    else:
+        if "adaptionlabs.ai" in target_url and runtime.adaption_api_key:
+            runtime.api_key = runtime.adaption_api_key
+        elif "googleapis.com" in target_url and runtime.gemini_api_key:
+            runtime.api_key = runtime.gemini_api_key
+        elif not runtime.api_key:
+            raise HTTPException(400, "API key is required when no active key is configured")
     if validated_url:
         runtime.base_url = validated_url
     if req.model.strip():
@@ -560,7 +570,7 @@ async def trivora_chat(req: ChatRequest, request: Request) -> dict:
 
             kwargs = {"api_key": runtime.api_key}
             if runtime.base_url:
-                kwargs["base_url": runtime.base_url]
+                kwargs["base_url"] = runtime.base_url
             client = OpenAI(**kwargs)
             sys_prompt = (
                 "You are TRIVORA, a helpful AI assistant watching the Nuvé. online fashion store. "

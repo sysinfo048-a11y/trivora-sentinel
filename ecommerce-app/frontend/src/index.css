@@ -6,12 +6,9 @@
   }
 
   body {
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    background-color: #faf7f2;
-    color: #191614;
-  }
-
-  .font-serif-editorial {
-    font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: linear-gradient(135deg, #5b21b6 0%, #6d28d9 45%, #4f46e5 100%);
+    min-height: 100vh;
+    color: #0f172a;
   }
 }

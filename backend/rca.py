@@ -143,12 +143,44 @@ async def analyze(
 
     if runtime.api_key:
         try:
-            out = await asyncio.to_thread(_call_llm, incident_type, evidence, safe_lines, items, valid_ids)
+            out = await asyncio.to_thread(
+                _call_llm,
+                incident_type,
+                evidence,
+                safe_lines,
+                items,
+                valid_ids,
+                runtime.api_key,
+                runtime.base_url,
+                runtime.model,
+            )
             out["safety"] = safety_payload
             return out
-        except Exception as e:
+        except Exception as primary_err:
+            # Fail over to Gemini automatically if primary (e.g. Adaption Labs) fails and Gemini key is configured
+            if runtime.gemini_api_key and "googleapis.com" not in (runtime.base_url or "").lower():
+                try:
+                    out = await asyncio.to_thread(
+                        _call_llm,
+                        incident_type,
+                        evidence,
+                        safe_lines,
+                        items,
+                        valid_ids,
+                        runtime.gemini_api_key,
+                        settings.gemini_base_url,
+                        settings.gemini_model,
+                    )
+                    out["ai_error"] = f"Primary failover ({type(primary_err).__name__}) -> Gemini"
+                    out["safety"] = safety_payload
+                    return out
+                except Exception as gem_err:
+                    out = _fallback(incident_type, evidence, items)
+                    out["ai_error"] = f"{primary_err}; gemini: {gem_err}"
+                    out["safety"] = safety_payload
+                    return out
             out = _fallback(incident_type, evidence, items)
-            out["ai_error"] = str(e)
+            out["ai_error"] = str(primary_err)
             out["safety"] = safety_payload
             return out
 
@@ -182,12 +214,19 @@ def _call_llm(
     log_lines: list[str],
     evidence_items: list[dict],
     valid_ids: set[str],
+    api_key: str | None = None,
+    base_url: str | None = None,
+    model_name: str | None = None,
 ) -> dict:
     from openai import OpenAI
 
-    kwargs = {"api_key": runtime.api_key}
-    if runtime.base_url:
-        kwargs["base_url"] = runtime.base_url
+    used_key = api_key or runtime.api_key
+    used_base = base_url if base_url is not None else runtime.base_url
+    used_model = model_name or runtime.model
+
+    kwargs = {"api_key": used_key}
+    if used_base:
+        kwargs["base_url"] = used_base
     client = OpenAI(**kwargs)
 
     ev_summary = [
@@ -209,14 +248,14 @@ def _call_llm(
     ]
     try:
         resp = client.chat.completions.create(
-            model=runtime.model,
+            model=used_model,
             temperature=0.2,
             response_format={"type": "json_object"},
             messages=messages,
         )
     except Exception:
         resp = client.chat.completions.create(
-            model=runtime.model,
+            model=used_model,
             temperature=0.2,
             messages=messages,
         )
@@ -228,7 +267,7 @@ def _call_llm(
     # AI Double-Check pass (Adversarial Critique)
     try:
         critique_resp = client.chat.completions.create(
-            model=runtime.model,
+            model=used_model,
             temperature=0.1,
             messages=[
                 {"role": "system", "content": CRITIQUE_SYSTEM},

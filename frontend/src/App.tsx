@@ -971,7 +971,7 @@ export function App() {
                   : 1;
                 const steps = [
                   { num: 1, title: "Watching Store", sub: "Checks every 1.5s" },
-                  { num: 2, title: "Gemini Diagnosing", sub: "Finds cause & double-checks" },
+                  { num: 2, title: "AI Diagnosing", sub: "Adaption / Gemini RCA" },
                   { num: 3, title: "Fixing Website", sub: "Restarts store safely" },
                   { num: 4, title: "Back Online", sub: "Proven with 3 checks" },
                 ];

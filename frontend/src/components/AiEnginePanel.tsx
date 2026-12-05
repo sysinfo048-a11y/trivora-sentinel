@@ -12,6 +12,19 @@ interface ProviderPreset {
 
 const PROVIDERS: ProviderPreset[] = [
   {
+    id: "adaption",
+    label: "Adaption Labs (Primary)",
+    baseUrl: "https://api.prod.adaptionlabs.ai/api/v1",
+    models: [
+      "gemma-4-31b-it",
+      "deepseek-v4-flash",
+      "qwen3.5-397b",
+      "glm-5.3-flash",
+      "qwen3.8-27b",
+      "gemma-4-26b-a4b-it",
+    ],
+  },
+  {
     id: "gemini",
     label: "Google Gemini",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai/",
@@ -33,9 +46,10 @@ const PROVIDERS: ProviderPreset[] = [
 
 function detectProvider(baseUrl: string): string {
   const lower = (baseUrl || "").toLowerCase();
+  if (lower.includes("googleapis.com")) return "gemini";
   if (lower.includes("openai.com")) return "openai";
   if (lower.includes("groq.com")) return "groq";
-  return "gemini";
+  return "adaption";
 }
 
 interface Props {
@@ -54,7 +68,7 @@ export const AiEnginePanel: React.FC<Props> = ({
   const [providerId, setProviderId] = useState<string>(() =>
     detectProvider(settings.aiBaseUrl || "")
   );
-  const [model, setModel] = useState<string>(settings.aiModel || "gemini-3.5-flash-lite");
+  const [model, setModel] = useState<string>(settings.aiModel || "gemma-4-31b-it");
   const [apiKey, setApiKey] = useState<string>("");
   const [saving, setSaving] = useState<boolean>(false);
   const [reanalyzing, setReanalyzing] = useState<boolean>(false);
@@ -91,7 +105,7 @@ export const AiEnginePanel: React.FC<Props> = ({
       await onUpdated();
       setNotice({
         ok: true,
-        text: `Active LLM updated to ${res.model}. Live RCA & Ops Assistant now use this model.`,
+        text: `Active LLM switched to ${res.model} (${activePreset.label}).`,
       });
     } catch (err: unknown) {
       const msg =
@@ -128,7 +142,7 @@ export const AiEnginePanel: React.FC<Props> = ({
         <div className="flex items-center gap-2 text-[12px]">
           <Cpu className="w-4 h-4 text-[#E85D2A]" />
           <span className="text-zinc-400">Active Model:</span>
-          <strong className="text-white font-mono">{settings.aiModel || "gemini-3.5-flash-lite"}</strong>
+          <strong className="text-white font-mono">{settings.aiModel || "gemma-4-31b-it"}</strong>
         </div>
         <span
           className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${
@@ -144,13 +158,13 @@ export const AiEnginePanel: React.FC<Props> = ({
       {/* Provider Presets */}
       <div className="space-y-1.5">
         <label className="text-[11.5px] font-medium text-zinc-400">LLM Provider</label>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {PROVIDERS.map((p) => (
             <button
               key={p.id}
               type="button"
               onClick={() => handleSelectProvider(p)}
-              className={`px-3 py-2 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer ${
+              className={`px-3 py-2 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer text-left ${
                 providerId === p.id
                   ? "bg-[#24120D] border-[#E85D2A] text-white"
                   : "bg-[#121217] border-[#24242E] text-zinc-400 hover:text-zinc-200"
@@ -187,7 +201,7 @@ export const AiEnginePanel: React.FC<Props> = ({
           type="text"
           value={model}
           onChange={(e) => setModel(e.target.value)}
-          placeholder="Model ID (e.g. gemini-3.5-flash-lite)"
+          placeholder="Model ID (e.g. gemma-4-31b-it)"
           className="w-full h-9 px-3 rounded-lg bg-[#0B0B0F] border border-[#262632] text-[12.5px] font-mono text-white focus:outline-none focus:border-[#E85D2A]"
         />
       </div>
@@ -203,9 +217,9 @@ export const AiEnginePanel: React.FC<Props> = ({
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
           placeholder={
-            settings.geminiConfigured
-              ? "Server key active — leave blank to keep, or paste new key (AIza... / sk-...)"
-              : "Paste your Gemini, OpenAI, or Groq API key..."
+            providerId === "adaption" || providerId === "gemini"
+              ? "Server key ready — leave blank to switch immediately, or paste new key"
+              : "Paste API key (sk-...)"
           }
           className="w-full h-9 px-3 rounded-lg bg-[#0B0B0F] border border-[#262632] text-[12.5px] text-white focus:outline-none focus:border-[#E85D2A]"
         />

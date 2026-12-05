@@ -443,8 +443,8 @@ export const SecondaryViews: React.FC<Props> = ({
               <p className="text-zinc-400 mt-0.5">
                 {data.settings.aiProvider} ·{" "}
                 {data.settings.geminiConfigured
-                  ? "Live Gemini API connected"
-                  : "Deterministic + scikit-learn offline inference active (set GEMINI_API_KEY to enable live LLM synthesis)"}
+                  ? "Live Adaption Labs / Gemini API connected"
+                  : "Deterministic + rule inference active (configure Adaption or Gemini key)"}
               </p>
             </div>
           </div>

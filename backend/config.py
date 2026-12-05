@@ -42,10 +42,14 @@ class Settings:
     render_api_key: str = os.getenv("RENDER_API_KEY", "")
     render_service_id: str = os.getenv("RENDER_SERVICE_ID", "")
 
-    # diagnosis — Gemini OpenAI-compatible default
-    openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
-    openai_base_url: str = os.getenv("OPENAI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
-    openai_model: str = os.getenv("OPENAI_MODEL", "gemini-3.5-flash-lite")
+    # diagnosis — Adaption Labs primary + Gemini switchable fallback
+    adaption_api_key: str = os.getenv("ADAPTION_API_KEY", "")
+    openai_api_key: str = os.getenv("OPENAI_API_KEY", "") or os.getenv("ADAPTION_API_KEY", "")
+    openai_base_url: str = os.getenv("OPENAI_BASE_URL", "https://api.prod.adaptionlabs.ai/api/v1")
+    openai_model: str = os.getenv("OPENAI_MODEL", "gemma-4-31b-it")
+    gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
+    gemini_base_url: str = os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     llm_input_cost_per_1m: float = float(os.getenv("LLM_INPUT_COST_PER_1M", "0.0"))
     llm_output_cost_per_1m: float = float(os.getenv("LLM_OUTPUT_COST_PER_1M", "0.0"))
     replay_mode: bool = os.getenv("REPLAY_MODE", "0") == "1"
@@ -62,7 +66,7 @@ class Settings:
     kill_switch_default: bool = os.getenv("SENTINEL_KILL_SWITCH", "0") == "1"
     allowed_llm_hosts: str = os.getenv(
         "ALLOWED_LLM_HOSTS",
-        "generativelanguage.googleapis.com,api.openai.com,api.groq.com",
+        "api.prod.adaptionlabs.ai,generativelanguage.googleapis.com,api.openai.com,api.groq.com",
     )
 
 

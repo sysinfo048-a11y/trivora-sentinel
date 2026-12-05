@@ -1,4 +1,4 @@
-"""Nuvé. — Editorial Luxury Fashion E-Commerce Backend.
+"""Nuvé. Marketplace — Full E-Commerce & Admin Backend with Real Telemetry & Fault Controls.
 
 Measures real process RSS & CPU% via psutil and real HTTP request latencies via
 FastAPI middleware. Fault injection endpoints (/admin/*) simulate realistic outages
@@ -10,9 +10,7 @@ import asyncio
 import gc
 import json
 import os
-import sqlite3
 import time
-import uuid
 from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -25,138 +23,19 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import marketplace_db as mdb
+
 BASE_DIR = Path(__file__).resolve().parent
 DIST_DIR = BASE_DIR.parent / "frontend" / "dist"
-DB_PATH = BASE_DIR / "store.db"
 LOG_PATH = BASE_DIR / "ecommerce.log"
 DEPLOY_PATH = BASE_DIR / "deploy.json"
 ADMIN_TOKEN = os.getenv("VICTIM_ADMIN_TOKEN", "demo-token")
 MEM_LIMIT_MB = float(os.getenv("STORE_MEM_LIMIT_MB", "512.0"))
 
 _PROC = psutil.Process(os.getpid())
-_PROC.cpu_percent(interval=None)  # prime cpu_percent baseline
+_PROC.cpu_percent(interval=None)
 
 _DEPLOY_CACHE: dict = {"mtime": -1.0, "data": {"slow_ms": 0, "version": "1.0"}}
-
-PRODUCTS = [
-    {
-        "id": "nuve-deep-brown-blazer",
-        "title": "Deep Brown Corduroy Tailored Blazer",
-        "brand": "Nuvé. Atelier",
-        "category": "Women",
-        "price": 400.56,
-        "mrp": 500.70,
-        "rating": 4.9,
-        "reviews": 55,
-        "tag": "20%",
-        "image": "/images/prod-blazer.jpg",
-        "specs": ["100% Italian wide-wale corduroy", "Structured shoulder tailoring", "Cupro satin lining"],
-    },
-    {
-        "id": "nuve-unstructured-blazer",
-        "title": "Unstructured Corduroy Blazer",
-        "brand": "Nuvé. Menswear",
-        "category": "Men",
-        "price": 300.06,
-        "mrp": 340.00,
-        "rating": 4.8,
-        "reviews": 80,
-        "tag": "New",
-        "image": "/images/prod-men-blazer.jpg",
-        "specs": ["Relaxed espresso silhouette", "Horn button closure", "Breathable cotton-blend weave"],
-    },
-    {
-        "id": "nuve-camel-cropped-jacket",
-        "title": "Camel Wool Cropped Jacket",
-        "brand": "Nuvé. Atelier",
-        "category": "Women",
-        "price": 200.06,
-        "mrp": 222.00,
-        "rating": 4.8,
-        "reviews": 40,
-        "tag": "10%",
-        "image": "/images/prod-camel.jpg",
-        "specs": ["Brushed merino camel wool", "Dropped relaxed sleeve", "Cropped waist hem"],
-    },
-    {
-        "id": "nuve-cashmere-crewneck",
-        "title": "Mongolian Cashmere Crewneck",
-        "brand": "Nuvé. Craft & Quality",
-        "category": "Craft & Quality",
-        "price": 245.00,
-        "mrp": 295.00,
-        "rating": 4.9,
-        "reviews": 112,
-        "tag": "New",
-        "image": "/images/prod-cashmere.jpg",
-        "specs": ["Ultra-soft Grade-A cashmere", "Rich warm taupe knit", "Ribbed collar & cuffs"],
-    },
-    {
-        "id": "nuve-gold-watch-ring",
-        "title": "Serpent Coil Gold Watch Ring",
-        "brand": "Nuvé. Accessories",
-        "category": "Accessories",
-        "price": 16.99,
-        "mrp": 28.00,
-        "rating": 4.9,
-        "reviews": 210,
-        "tag": "Top of the hour",
-        "image": "/images/prod-watch.jpg",
-        "specs": ["18k gold-plated brass", "Emerald mineral dial", "Flexible coil sizing"],
-    },
-    {
-        "id": "nuve-saddle-tote",
-        "title": "Espresso Trim Saddle Tote Bag",
-        "brand": "Nuvé. Accessories",
-        "category": "Accessories",
-        "price": 185.00,
-        "mrp": 230.00,
-        "rating": 4.8,
-        "reviews": 64,
-        "tag": "Trending",
-        "image": "/images/prod-bag.jpg",
-        "specs": ["Full-grain vegetable-tanned leather", "Brushed brass buckle", "Interior suede pouch"],
-    },
-    {
-        "id": "nuve-leather-cuff",
-        "title": "Leather Bar Cuff Bracelet",
-        "brand": "Nuvé. Accessories",
-        "category": "Accessories",
-        "price": 30.00,
-        "mrp": 42.00,
-        "rating": 4.7,
-        "reviews": 94,
-        "tag": "Bestseller",
-        "image": "/images/prod-cuff.jpg",
-        "specs": ["Saddle-stitched calfskin", "Polished gold bar clasp", "Adjustable wrist fit"],
-    },
-    {
-        "id": "nuve-camel-fedora",
-        "title": "Camel Felt Tailored Fedora",
-        "brand": "Nuvé. Menswear",
-        "category": "Men",
-        "price": 78.00,
-        "mrp": 98.00,
-        "rating": 4.8,
-        "reviews": 48,
-        "tag": "Trending",
-        "image": "/images/editorial-hat.jpg",
-        "specs": ["100% Australian wool felt", "Tooled leather hatband", "Shape-retaining crown"],
-    },
-    {
-        "id": "nuve-suede-overalls",
-        "title": "Suede Workwear Bib Overalls",
-        "brand": "Nuvé. Editorial",
-        "category": "Trending",
-        "price": 210.00,
-        "mrp": 260.00,
-        "rating": 4.9,
-        "reviews": 88,
-        "tag": "Trending",
-        "image": "/images/hero-model.jpg",
-        "specs": ["Soft cognac brushed canvas", "Antique brass hardware", "Relaxed wide-leg cut"],
-    },
-]
 
 
 def load_deploy() -> dict:
@@ -179,6 +58,83 @@ def save_deploy(slow_ms: int, version: str) -> dict:
     return load_deploy()
 
 
+# --------------------------------------------------------------------------- #
+# Request Models
+# --------------------------------------------------------------------------- #
+class RegisterRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    email: str = Field(min_length=5, max_length=120)
+    password: str = Field(min_length=6, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class VerifyEmailRequest(BaseModel):
+    email: str
+    code: str
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+
+class ResetPasswordRequest(BaseModel):
+    email: str
+    code: str
+    newPassword: str = Field(min_length=6, max_length=128)
+
+
+class ProfileUpdateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    phone: str = ""
+
+
+class ChangePasswordRequest(BaseModel):
+    currentPassword: str
+    newPassword: str = Field(min_length=6, max_length=128)
+
+
+class AddressRequest(BaseModel):
+    label: str = "Home"
+    recipient: str
+    line1: str
+    city: str
+    postal: str
+    country: str = "United States"
+
+
+class ReviewRequest(BaseModel):
+    author: str = "Verified Shopper"
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(min_length=2, max_length=600)
+
+
+class ProductUpsertRequest(BaseModel):
+    title: str = Field(min_length=2, max_length=160)
+    brand: str = "Nuvé Atelier"
+    category: str = "Outerwear"
+    price: float = Field(gt=0)
+    mrp: float = Field(gt=0)
+    stock: int = Field(ge=0, default=20)
+    tag: str = ""
+    image: str = "/images/prod-blazer.jpg"
+    description: str = ""
+    specs: list[str] = Field(default_factory=list)
+    featured: bool = False
+
+
+class CategoryCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=60)
+    description: str = ""
+
+
+class OrderStatusRequest(BaseModel):
+    trackingStage: str
+
+
 class CheckoutItem(BaseModel):
     productId: str
     qty: int = Field(ge=1, le=20)
@@ -186,12 +142,17 @@ class CheckoutItem(BaseModel):
 
 class CheckoutRequest(BaseModel):
     customerName: str = "Elena Vance"
+    customerEmail: str = ""
     address: str = "742 Mercer St, SoHo, New York"
-    paymentMethod: str = "Apple Pay / Card"
+    shippingMethod: str = "Express Courier"
+    paymentMethod: str = "Card / Pay on Delivery"
     promoCode: str = ""
     items: list[CheckoutItem]
 
 
+# --------------------------------------------------------------------------- #
+# Store Runtime & Telemetry
+# --------------------------------------------------------------------------- #
 class StoreRuntime:
     def __init__(self) -> None:
         self.started_at = time.time()
@@ -205,28 +166,10 @@ class StoreRuntime:
         self.stuck_mode = False
         self.leaked_blocks: list[bytearray] = []
         self.logs: deque[str] = deque(maxlen=200)
-        self._init_db()
+        mdb.init_db()
         if not DEPLOY_PATH.exists():
             save_deploy(0, "1.0")
-        self.log("INFO  Nuvé. editorial storefront v2.4.0 started on :8080")
-
-    def _init_db(self) -> None:
-        with sqlite3.connect(DB_PATH) as conn:
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS orders (
-                    id TEXT PRIMARY KEY,
-                    customer_name TEXT,
-                    address TEXT,
-                    payment_method TEXT,
-                    total_amount REAL,
-                    items_json TEXT,
-                    status TEXT,
-                    created_at TEXT
-                )
-                """
-            )
-            conn.commit()
+        self.log("INFO  Nuvé. Marketplace v3.0 started on :8080")
 
     def log(self, msg: str) -> None:
         line = f"{datetime.now().strftime('%H:%M:%S')} {msg}"
@@ -238,7 +181,6 @@ class StoreRuntime:
             pass
 
     def reset(self) -> dict:
-        """Clear runtime faults ONLY. Does NOT clear deploy.json (bad deploy persists across reset!)."""
         self.leak_active = False
         self.crashed = False
         self.slow_mode = False
@@ -251,7 +193,7 @@ class StoreRuntime:
 
     def start_leak(self) -> dict:
         self.leak_active = True
-        self.log("WARN  Injected memory leak active — allocating 24 MB/s into session cache")
+        self.log("WARN  Injected memory leak active — allocating 40 MB/s into session cache")
         return {"ok": True, "injected_fault": "leak_active"}
 
     def crash_app(self) -> dict:
@@ -261,16 +203,15 @@ class StoreRuntime:
 
     def start_slow(self) -> dict:
         self.slow_mode = True
-        self.log("WARN  Injected slow-response fault active (+2400ms delay)")
+        self.log("WARN  Injected slow-response fault active (+2200ms delay)")
         return {"ok": True, "injected_fault": "slow"}
 
     def start_stuck(self) -> dict:
         self.stuck_mode = True
-        self.log("CRITICAL Injected stuck/504 timeout fault active (+4000ms freeze)")
+        self.log("CRITICAL Injected stuck/504 timeout fault active (+3500ms freeze)")
         return {"ok": True, "injected_fault": "stuck"}
 
     def _p95_latency_ms(self) -> float:
-        # Consider recent API/storefront samples within the last 12 seconds (excluding control probes)
         cutoff = time.time() - 12.0
         durations = sorted(
             r["duration_ms"]
@@ -284,14 +225,12 @@ class StoreRuntime:
 
     def metrics(self) -> dict:
         rss_mb = round(_PROC.memory_info().rss / (1024 * 1024), 1)
-        # Include leaked buffer awareness against MEM_LIMIT_MB
         mem_pct = round(min(99.5, (rss_mb / MEM_LIMIT_MB) * 100.0), 1)
         cpu_pct = round(min(100.0, _PROC.cpu_percent(interval=None)), 1)
         disk_pct = round(psutil.disk_usage(str(BASE_DIR)).percent, 1)
         deploy = load_deploy()
         p95 = self._p95_latency_ms()
         return {
-            # Real process & middleware measurements
             "mem_pct": mem_pct,
             "mem_mb": rss_mb,
             "cpu_pct": cpu_pct,
@@ -306,10 +245,8 @@ class StoreRuntime:
             "net_mbps": round(min(50.0, len(self.request_log) * 0.04 + 0.8), 2),
             "uptime_s": round(time.time() - self.started_at, 1),
             "threads": _PROC.num_threads(),
-            # Deploy config state
             "deploy_slow_ms": int(deploy.get("slow_ms", 0)),
             "deploy_version": str(deploy.get("version", "1.0")),
-            # Fault-injection labels (for eval ground truth, NOT detection)
             "leak_active": self.leak_active,
             "crashed": self.crashed,
             "slow": self.slow_mode,
@@ -326,7 +263,6 @@ async def _leak_allocator() -> None:
         if runtime.leak_active and not runtime.crashed:
             rss_mb = _PROC.memory_info().rss / (1024 * 1024)
             if rss_mb < MEM_LIMIT_MB * 0.94:
-                # Commit real physical pages (40 MB chunk) so RSS climbs cleanly past 72% -> 90% in ~8-10s on Windows & Linux
                 buf = bytearray(b"\x01" * (40 * 1024 * 1024))
                 runtime.leaked_blocks.append(buf)
                 new_rss = round(_PROC.memory_info().rss / (1024 * 1024), 1)
@@ -351,7 +287,7 @@ async def lifespan(app: FastAPI):
         pass
 
 
-app = FastAPI(title="Nuvé. Luxury Fashion Store", version="2.4.0", lifespan=lifespan)
+app = FastAPI(title="Nuvé. Marketplace Platform", version="3.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -377,12 +313,7 @@ async def record_metrics_middleware(request: Request, call_next):
             runtime.request_count += 1
             if status_code >= 500:
                 runtime.error_count += 1
-        runtime.request_log.append({
-            "ts": time.time(),
-            "path": path,
-            "status": status_code,
-            "duration_ms": dur_ms,
-        })
+        runtime.request_log.append({"ts": time.time(), "path": path, "status": status_code, "duration_ms": dur_ms})
 
 
 def _check_token(x_admin_token: str | None) -> None:
@@ -390,15 +321,29 @@ def _check_token(x_admin_token: str | None) -> None:
         raise HTTPException(status_code=403, detail="Invalid X-Admin-Token")
 
 
+def _require_user(authorization: str | None) -> dict:
+    user = mdb.user_by_token(authorization)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return user
+
+
+def _require_admin(authorization: str | None) -> dict:
+    user = _require_user(authorization)
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin privileges required")
+    return user
+
+
+# --------------------------------------------------------------------------- #
+# Health / Metrics / Logs (Sentinel Telemetry Contract)
+# --------------------------------------------------------------------------- #
 @app.get("/health")
 def health():
     rss_mb = _PROC.memory_info().rss / (1024 * 1024)
     mem_pct = (rss_mb / MEM_LIMIT_MB) * 100.0
     if runtime.crashed or runtime.stuck_mode or mem_pct >= 96.0:
-        return JSONResponse(
-            status_code=503,
-            content={"status": "down", "mem_pct": round(mem_pct, 1), "error": "Service Unavailable"},
-        )
+        return JSONResponse(status_code=503, content={"status": "down", "mem_pct": round(mem_pct, 1), "error": "Service Unavailable"})
     return {"status": "ok", "mem_pct": round(mem_pct, 1), "uptime_s": round(time.time() - runtime.started_at, 1)}
 
 
@@ -435,8 +380,117 @@ def logs() -> dict:
     return {"lines": list(runtime.logs)}
 
 
+# --------------------------------------------------------------------------- #
+# Auth & Customer Profile APIs
+# --------------------------------------------------------------------------- #
+@app.post("/api/auth/register")
+def auth_register(req: RegisterRequest):
+    try:
+        user, token, code = mdb.register_user(req.name, req.email, req.password)
+        runtime.log(f"INFO  New marketplace member registered: {user['email']}")
+        return {"ok": True, "user": user, "token": token, "verificationCode": code}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+
+@app.post("/api/auth/login")
+def auth_login(req: LoginRequest):
+    res = mdb.login_user(req.email, req.password)
+    if not res:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    user, token = res
+    return {"ok": True, "user": user, "token": token}
+
+
+@app.post("/api/auth/verify-email")
+def auth_verify(req: VerifyEmailRequest):
+    if not mdb.verify_user_email(req.email, req.code):
+        raise HTTPException(status_code=400, detail="Invalid verification code (try 123456)")
+    return {"ok": True, "verified": True}
+
+
+@app.post("/api/auth/forgot-password")
+def auth_forgot(req: ForgotPasswordRequest):
+    code = mdb.start_password_reset(req.email)
+    return {"ok": True, "resetCode": code or "000000", "message": "If the account exists, a reset code has been generated."}
+
+
+@app.post("/api/auth/reset-password")
+def auth_reset(req: ResetPasswordRequest):
+    if not mdb.complete_password_reset(req.email, req.code, req.newPassword):
+        raise HTTPException(status_code=400, detail="Invalid email or reset code")
+    return {"ok": True}
+
+
+@app.get("/api/auth/me")
+def auth_me(authorization: str | None = Header(default=None)):
+    return {"user": _require_user(authorization)}
+
+
+@app.patch("/api/auth/profile")
+def auth_profile(req: ProfileUpdateRequest, authorization: str | None = Header(default=None)):
+    u = _require_user(authorization)
+    updated = mdb.update_user_profile(u["id"], req.name, req.phone)
+    return {"ok": True, "user": updated}
+
+
+@app.post("/api/auth/change-password")
+def auth_change_pw(req: ChangePasswordRequest, authorization: str | None = Header(default=None)):
+    u = _require_user(authorization)
+    if not mdb.change_user_password(u["id"], req.currentPassword, req.newPassword):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    return {"ok": True}
+
+
+@app.get("/api/addresses")
+def get_addresses(authorization: str | None = Header(default=None)):
+    u = _require_user(authorization)
+    return {"addresses": mdb.list_addresses(u["id"])}
+
+
+@app.post("/api/addresses")
+def create_address(req: AddressRequest, authorization: str | None = Header(default=None)):
+    u = _require_user(authorization)
+    return {"ok": True, "address": mdb.add_address(u["id"], req.model_dump())}
+
+
+@app.delete("/api/addresses/{aid}")
+def remove_address(aid: str, authorization: str | None = Header(default=None)):
+    u = _require_user(authorization)
+    return {"ok": mdb.delete_address(u["id"], aid)}
+
+
+# --------------------------------------------------------------------------- #
+# Products, Categories, Reviews, Checkout & Orders
+# --------------------------------------------------------------------------- #
+@app.get("/api/categories")
+def get_categories():
+    return {"categories": mdb.list_categories()}
+
+
+@app.post("/api/categories")
+def add_category(req: CategoryCreateRequest, authorization: str | None = Header(default=None)):
+    _require_admin(authorization)
+    return {"ok": True, "category": mdb.create_category(req.name, req.description)}
+
+
+@app.delete("/api/categories/{cid}")
+def remove_category(cid: str, authorization: str | None = Header(default=None)):
+    _require_admin(authorization)
+    return {"ok": mdb.delete_category(cid)}
+
+
 @app.get("/api/products")
-async def get_products(q: str = Query(default=""), category: str = Query(default="ALL")):
+async def get_products(
+    q: str = Query(default=""),
+    category: str = Query(default="ALL"),
+    brand: str = Query(default="ALL"),
+    min_price: float | None = Query(default=None),
+    max_price: float | None = Query(default=None),
+    min_rating: float | None = Query(default=None),
+    in_stock: bool = Query(default=False),
+    sort: str = Query(default="featured"),
+):
     t0 = time.perf_counter()
     if runtime.crashed:
         runtime.log("ERROR GET /api/products -> 503 Service Unavailable")
@@ -452,18 +506,10 @@ async def get_products(q: str = Query(default=""), category: str = Query(default
     if runtime.slow_mode:
         await asyncio.sleep(2.2)
 
-    items = PRODUCTS
-    if category != "ALL":
-        items = [p for p in items if p["category"].lower() == category.lower()]
-    if q.strip():
-        needle = q.strip().lower()
-        items = [
-            p
-            for p in items
-            if needle in p["title"].lower()
-            or needle in p["brand"].lower()
-            or needle in p["category"].lower()
-        ]
+    items = mdb.list_products(
+        category=category, q=q, brand=brand, min_price=min_price, max_price=max_price,
+        min_rating=min_rating, in_stock=in_stock, sort=sort,
+    )
     served_ms = round((time.perf_counter() - t0) * 1000.0, 1)
     rss_mb = round(_PROC.memory_info().rss / (1024 * 1024), 1)
     mem_pct = round(min(99.5, (rss_mb / MEM_LIMIT_MB) * 100.0), 1)
@@ -483,8 +529,43 @@ async def get_products(q: str = Query(default=""), category: str = Query(default
     }
 
 
+@app.get("/api/products/{pid}")
+def get_product_detail(pid: str):
+    if runtime.crashed:
+        raise HTTPException(status_code=503, detail="Service Unavailable")
+    prod = mdb.get_product(pid)
+    if not prod:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return prod
+
+
+@app.post("/api/products/{pid}/reviews")
+def post_review(pid: str, req: ReviewRequest):
+    if not mdb.get_product(pid):
+        raise HTTPException(status_code=404, detail="Product not found")
+    return {"ok": True, "review": mdb.add_review(pid, req.author, req.rating, req.comment)}
+
+
+@app.post("/api/products")
+def admin_create_product(req: ProductUpsertRequest, authorization: str | None = Header(default=None)):
+    _require_admin(authorization)
+    return {"ok": True, "product": mdb.create_or_update_product(req.model_dump())}
+
+
+@app.put("/api/products/{pid}")
+def admin_update_product(pid: str, req: ProductUpsertRequest, authorization: str | None = Header(default=None)):
+    _require_admin(authorization)
+    return {"ok": True, "product": mdb.create_or_update_product(req.model_dump(), pid=pid)}
+
+
+@app.delete("/api/products/{pid}")
+def admin_delete_product(pid: str, authorization: str | None = Header(default=None)):
+    _require_admin(authorization)
+    return {"ok": mdb.delete_product(pid)}
+
+
 @app.post("/api/checkout")
-async def checkout(req: CheckoutRequest):
+async def checkout(req: CheckoutRequest, authorization: str | None = Header(default=None)):
     if runtime.crashed:
         runtime.log("ERROR POST /api/checkout -> 503 Service Unavailable")
         raise HTTPException(status_code=503, detail="Checkout service unavailable (503)")
@@ -496,55 +577,69 @@ async def checkout(req: CheckoutRequest):
     if deploy_slow_ms > 0:
         await asyncio.sleep(deploy_slow_ms / 1000.0)
 
-    by_id = {p["id"]: p for p in PRODUCTS}
-    total = 0.0
-    order_items = []
-    for entry in req.items:
-        prod = by_id.get(entry.productId)
-        if not prod:
-            raise HTTPException(status_code=404, detail=f"Product {entry.productId} not found")
-        total += prod["price"] * entry.qty
-        order_items.append({"id": prod["id"], "title": prod["title"], "qty": entry.qty, "price": prod["price"]})
-
-    if req.promoCode.strip().upper() == "NUVE20":
-        total = total * 0.8
-    total = round(total, 2)
-    order_id = f"NV-{uuid.uuid4().hex[:8].upper()}"
-    created_at = datetime.now().strftime("%d %b %Y, %I:%M %p")
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
-            "INSERT INTO orders (id, customer_name, address, payment_method, total_amount, items_json, status, created_at) VALUES (?,?,?,?,?,?,?,?)",
-            (order_id, req.customerName, req.address, req.paymentMethod, total, json.dumps(order_items), "Confirmed", created_at),
+    user = mdb.user_by_token(authorization)
+    try:
+        res = mdb.place_order(
+            customer_name=req.customerName,
+            customer_email=req.customerEmail or (user["email"] if user else ""),
+            address=req.address,
+            shipping_method=req.shippingMethod,
+            payment_method=req.paymentMethod,
+            coupon_code=req.promoCode,
+            items=[{"productId": i.productId, "qty": i.qty} for i in req.items],
+            user_id=user["id"] if user else "",
         )
-        conn.commit()
-    runtime.log(f"INFO  Order {order_id} placed by {req.customerName} (${total:,.2f})")
-    return {"ok": True, "orderId": order_id, "totalAmount": total, "createdAt": created_at, "items": order_items}
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    runtime.log(f"INFO  Order {res['orderId']} placed by {req.customerName} (${res['totalAmount']:,.2f})")
+    return res
 
 
 @app.get("/api/orders")
-def list_orders():
+def list_orders(authorization: str | None = Header(default=None)):
     if runtime.crashed:
         raise HTTPException(status_code=503, detail="Orders service unavailable (503)")
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        rows = conn.execute("SELECT * FROM orders ORDER BY rowid DESC LIMIT 20").fetchall()
-    return {
-        "orders": [
-            {
-                "orderId": r["id"],
-                "customerName": r["customer_name"],
-                "address": r["address"],
-                "paymentMethod": r["payment_method"],
-                "totalAmount": r["total_amount"],
-                "items": json.loads(r["items_json"]),
-                "status": r["status"],
-                "createdAt": r["created_at"],
-            }
-            for r in rows
-        ]
-    }
+    user = mdb.user_by_token(authorization)
+    uid = None if (user and user.get("role") == "admin") else (user["id"] if user else None)
+    return {"orders": mdb.list_orders(uid), "stages": mdb.ORDER_STAGES}
 
 
+# --------------------------------------------------------------------------- #
+# Admin Overview, Orders & Customers
+# --------------------------------------------------------------------------- #
+@app.get("/api/admin/overview")
+def admin_overview(authorization: str | None = Header(default=None)):
+    _require_admin(authorization)
+    return mdb.admin_overview()
+
+
+@app.get("/api/admin/orders")
+def admin_orders(authorization: str | None = Header(default=None)):
+    _require_admin(authorization)
+    return {"orders": mdb.list_orders(), "stages": mdb.ORDER_STAGES}
+
+
+@app.patch("/api/admin/orders/{oid}/status")
+def admin_update_order(oid: str, req: OrderStatusRequest, authorization: str | None = Header(default=None)):
+    _require_admin(authorization)
+    try:
+        updated = mdb.update_order_stage(oid, req.trackingStage)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    if not updated:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return {"ok": True, "order": updated}
+
+
+@app.get("/api/admin/customers")
+def admin_customers(authorization: str | None = Header(default=None)):
+    _require_admin(authorization)
+    return {"customers": mdb.list_customers()}
+
+
+# --------------------------------------------------------------------------- #
+# Sentinel Fault-Injection Admin Endpoints
+# --------------------------------------------------------------------------- #
 @app.post("/admin/leak")
 def admin_leak(x_admin_token: str | None = Header(default=None)):
     _check_token(x_admin_token)

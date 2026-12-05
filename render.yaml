@@ -35,12 +35,16 @@ services:
           property: host
       - key: CORS_ORIGINS
         value: "*"
+      - key: ADAPTION_API_KEY
+        sync: false
       - key: OPENAI_API_KEY
         sync: false
       - key: OPENAI_BASE_URL
-        value: https://generativelanguage.googleapis.com/v1beta/openai/
+        value: https://api.prod.adaptionlabs.ai/api/v1
       - key: OPENAI_MODEL
-        value: gemini-3.5-flash-lite
+        value: gemma-4-31b-it
+      - key: GEMINI_API_KEY
+        sync: false
       - key: SERVICE_REGION
         value: Cloud (Render Oregon)
       - key: SERVICE_REGION_CODE

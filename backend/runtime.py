@@ -15,6 +15,12 @@ class Runtime:
         self.api_key: str = settings.openai_api_key
         self.base_url: str = settings.openai_base_url
         self.model: str = settings.openai_model
+        self.adaption_api_key: str = settings.adaption_api_key or (
+            settings.openai_api_key if "adaptionlabs.ai" in settings.openai_base_url.lower() else ""
+        )
+        self.gemini_api_key: str = settings.gemini_api_key or (
+            settings.openai_api_key if "googleapis.com" in settings.openai_base_url.lower() else ""
+        )
         self.kill_switch: bool = settings.kill_switch_default
         self.replay_mode: bool = settings.replay_mode
 
