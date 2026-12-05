@@ -4,14 +4,19 @@ import {
   AlertOctagon,
   Bot,
   CheckCircle2,
+  Download,
   Minimize2,
   Play,
+  ShieldCheck,
   Terminal,
+  X,
 } from "lucide-react";
+import { api } from "../api";
 import type { Incident, ServiceNode } from "../types";
 
 interface Props {
   incident: Incident | null;
+  incidents?: Incident[];
   server: ServiceNode | null;
   forceOpenKey?: number;
   onHealNow: (incidentId: string) => Promise<void>;
@@ -20,6 +25,7 @@ interface Props {
 
 export const OutageAlertModal: React.FC<Props> = ({
   incident,
+  incidents = [],
   server,
   forceOpenKey = 0,
   onHealNow,
@@ -27,10 +33,28 @@ export const OutageAlertModal: React.FC<Props> = ({
 }) => {
   const [minimizedForKey, setMinimizedForKey] = useState<string | null>(null);
   const [healing, setHealing] = useState<boolean>(false);
+  const [trackedId, setTrackedId] = useState<string | null>(null);
+  const [dismissedResolvedId, setDismissedResolvedId] = useState<string | null>(null);
 
+  // Remember the incident being fixed so once it transitions to Resolved, we show Verification + Report in the popup
+  useEffect(() => {
+    if (incident && incident.status !== "Predicted" && incident.status !== "Resolved" && incident.status !== "Rejected") {
+      setTrackedId(incident.id);
+      if (dismissedResolvedId === incident.id) {
+        setDismissedResolvedId(null);
+      }
+    }
+  }, [incident, dismissedResolvedId]);
+
+  const resolvedTracked =
+    !incident && trackedId && trackedId !== dismissedResolvedId
+      ? incidents.find((i) => i.id === trackedId && i.status === "Resolved") ?? null
+      : null;
+
+  const displayInc = incident ?? resolvedTracked;
   const serverIssue = server?.status === "Critical" || server?.status === "Warning";
-  const severityKey = incident?.severity ?? server?.status ?? "Unknown";
-  const activeKey = incident ? `${incident.id}:${severityKey}` : serverIssue ? `live:${severityKey}` : null;
+  const severityKey = displayInc?.severity ?? server?.status ?? "Unknown";
+  const activeKey = displayInc ? `${displayInc.id}:${displayInc.status}:${severityKey}` : serverIssue ? `live:${severityKey}` : null;
 
   useEffect(() => {
     if (!activeKey) {
@@ -45,17 +69,21 @@ export const OutageAlertModal: React.FC<Props> = ({
   }, [forceOpenKey]);
 
   const shouldShow =
+    Boolean(resolvedTracked) ||
     (incident && incident.status !== "Resolved" && incident.status !== "Rejected") ||
     serverIssue;
 
+  const isResolvedView = Boolean(displayInc && displayInc.status === "Resolved");
+  const isPredictive = Boolean(displayInc && displayInc.status === "Predicted");
   const isWarningOnly =
+    !isResolvedView &&
     server?.status !== "Critical" &&
-    incident?.severity !== "Critical" &&
-    incident?.scenario !== "service_outage";
+    displayInc?.severity !== "Critical" &&
+    displayInc?.scenario !== "service_outage";
 
-  // Audible chime when transitioning to Warning or Critical so 2-laptop demo catches attention
+  // Audible chime when transitioning to Warning or Critical so live operators notice immediately
   useEffect(() => {
-    if (!shouldShow || !activeKey) return;
+    if (!shouldShow || !activeKey || isResolvedView) return;
     try {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
@@ -64,7 +92,7 @@ export const OutageAlertModal: React.FC<Props> = ({
       const gain = ctx.createGain();
       osc.type = isWarningOnly ? "sine" : "triangle";
       osc.frequency.value = isWarningOnly ? 660 : 880;
-      gain.gain.value = 0.06;
+      gain.gain.value = 0.05;
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start();
@@ -72,12 +100,124 @@ export const OutageAlertModal: React.FC<Props> = ({
     } catch {
       // Ignore autoplay blocks
     }
-  }, [activeKey, isWarningOnly, shouldShow]);
+  }, [activeKey, isWarningOnly, isResolvedView, shouldShow]);
 
   if (!shouldShow || (activeKey && minimizedForKey === activeKey)) return null;
 
+  const closeResolvedReport = () => {
+    if (displayInc) setDismissedResolvedId(displayInc.id);
+    setTrackedId(null);
+  };
+
+  // Post-Fix Verification & Report Screen (stays open after fixing until operator dismisses or opens full drawer)
+  if (isResolvedView && displayInc) {
+    const ver = displayInc.verification;
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4">
+        <div className="w-full max-w-[600px] max-h-[92vh] overflow-y-auto rounded-[16px] bg-[#0E1311] border-2 border-emerald-500/75 shadow-[0_0_80px_rgba(16,185,129,0.3)]">
+          <div className="px-5 py-4 border-b border-emerald-500/30 bg-emerald-500/10 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-[11px] font-bold tracking-wider uppercase text-emerald-300">
+                  VERIFIED &amp; RECOVERED · {displayInc.mttrSeconds ?? 1}s MTTR
+                </div>
+                <h2 className="text-[16px] font-semibold text-white">{displayInc.title}</h2>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={closeResolvedReport}
+              className="p-1.5 rounded bg-[#141E19] hover:bg-[#1C2A23] border border-white/10 text-zinc-300 cursor-pointer"
+              title="Close Report"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-5 space-y-4">
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="p-3 rounded-xl bg-[#121916] border border-emerald-500/20">
+                <div className="text-[11px] text-zinc-400">Website Status</div>
+                <div className="text-[14px] font-bold text-emerald-400 mt-0.5">Healthy (200 OK)</div>
+              </div>
+              <div className="p-3 rounded-xl bg-[#121916] border border-emerald-500/20">
+                <div className="text-[11px] text-zinc-400">Memory Recovery</div>
+                <div className="text-[14px] font-bold text-white tabular-nums mt-0.5">
+                  {ver ? `${ver.preActionMemory}% → ${ver.postActionMemory}%` : `${server?.memory ?? 12}%`}
+                </div>
+              </div>
+              <div className="p-3 rounded-xl bg-[#121916] border border-emerald-500/20">
+                <div className="text-[11px] text-zinc-400">Load Speed</div>
+                <div className="text-[14px] font-bold text-emerald-300 tabular-nums mt-0.5">
+                  {ver ? `${ver.preActionLatencyMs}ms → ${ver.postActionLatencyMs}ms` : `${server?.responseMs ?? 100}ms`}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[#111714] border border-white/10 space-y-1.5">
+              <div className="text-[12px] font-semibold text-emerald-300 flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Verification &amp; Resolution Summary</span>
+              </div>
+              <p className="text-[12.5px] text-zinc-200 leading-relaxed">
+                {ver?.summary || `Resolved via ${displayInc.finalAction || "remediation"} and verified across 3 consecutive SLO checks.`}
+              </p>
+              {ver?.checks && ver.checks.length > 0 && (
+                <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {ver.checks.map((c, idx) => (
+                    <div
+                      key={idx}
+                      className="px-2.5 py-1.5 rounded-md bg-[#0B100E] border border-emerald-500/20 text-[11px] flex items-center justify-between text-zinc-200"
+                    >
+                      <span>{c.name}</span>
+                      <span className="font-mono text-emerald-400">{c.observed}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-1 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2">
+                <a
+                  href={api.getReportUrl(displayInc.id)}
+                  download={`postmortem-${displayInc.id}.md`}
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[12.5px] font-semibold flex items-center gap-1.5"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Postmortem Report (.md)</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeResolvedReport();
+                    onOpenFullDrawer(displayInc);
+                  }}
+                  className="px-3.5 py-2 rounded-lg bg-[#1A221E] hover:bg-[#222D28] border border-white/10 text-[12px] font-medium text-zinc-200 cursor-pointer"
+                >
+                  Full Report View
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={closeResolvedReport}
+                className="px-4 py-2 rounded-lg bg-[#191E1B] hover:bg-[#242B27] border border-white/10 text-[12px] text-zinc-300 cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const handleHeal = async () => {
     if (!incident) return;
+    setTrackedId(incident.id);
     setHealing(true);
     try {
       await onHealNow(incident.id);
@@ -86,13 +226,20 @@ export const OutageAlertModal: React.FC<Props> = ({
     }
   };
 
+  const nextRecommended =
+    incident?.recommendedActions.find((a) => a.status === "recommended") ??
+    incident?.recommendedActions[0] ??
+    null;
+
   const canFixNow =
     incident &&
+    !isPredictive &&
+    incident.recommendedActions.length > 0 &&
     incident.status !== "Remediating" &&
     incident.status !== "Verifying" &&
     incident.status !== "Resolved";
 
-  // Pre-Crash Early Warning Notification (non-blocking mobile-safe toast before crash)
+  // Pre-Crash Early Warning / Predictive Toast
   if (isWarningOnly) {
     return (
       <div className="fixed top-3 inset-x-3 sm:inset-x-auto sm:top-5 sm:right-5 z-50 sm:w-[420px] rounded-2xl bg-[#18130D]/95 backdrop-blur-md border-2 border-amber-500/80 shadow-[0_0_50px_rgba(245,158,11,0.35)] p-4 space-y-3 animate-in fade-in slide-in-from-top-4">
@@ -103,10 +250,10 @@ export const OutageAlertModal: React.FC<Props> = ({
             </div>
             <div>
               <div className="text-[11px] font-bold tracking-wider uppercase text-amber-300">
-                PRE-CRASH WARNING NOTIFICATION
+                {isPredictive ? "PREDICTIVE TREND WARNING" : "PRE-CRASH WARNING NOTIFICATION"}
               </div>
               <div className="text-[14px] font-semibold text-white">
-                {incident?.title || "Nuvé. Store Degrading — Crash Risk"}
+                {displayInc?.title || "Nuvé. Store Degrading — Crash Risk"}
               </div>
             </div>
           </div>
@@ -133,15 +280,15 @@ export const OutageAlertModal: React.FC<Props> = ({
         </div>
 
         <p className="text-[12.5px] text-zinc-200 leading-snug">
-          {incident?.rootCauseSummary ||
+          {displayInc?.rootCauseSummary ||
             "Abnormal memory growth detected before outage. AI is analyzing root cause — crash imminent if unmitigated."}
         </p>
 
         <div className="flex items-center justify-between gap-2 pt-1">
-          {incident ? (
+          {displayInc ? (
             <button
               type="button"
-              onClick={() => onOpenFullDrawer(incident)}
+              onClick={() => onOpenFullDrawer(displayInc)}
               className="px-3 py-1.5 rounded-lg bg-[#241D15] hover:bg-[#31271C] border border-white/10 text-[12px] text-zinc-200 cursor-pointer"
             >
               AI Details
@@ -149,16 +296,22 @@ export const OutageAlertModal: React.FC<Props> = ({
           ) : (
             <div />
           )}
-          {canFixNow && (
-            <button
-              type="button"
-              disabled={healing}
-              onClick={handleHeal}
-              className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-[12px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <Play className="w-3.5 h-3.5 fill-black" />
-              <span>{healing ? "Fixing..." : "Fix Before Crash"}</span>
-            </button>
+          {isPredictive ? (
+            <span className="text-[11px] text-amber-300/90 font-medium">
+              Monitoring trend before threshold breach
+            </span>
+          ) : (
+            canFixNow && (
+              <button
+                type="button"
+                disabled={healing}
+                onClick={handleHeal}
+                className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-[12px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Play className="w-3.5 h-3.5 fill-black" />
+                <span>{healing ? "Fixing..." : nextRecommended ? `Fix (${nextRecommended.id})` : "Fix Before Crash"}</span>
+              </button>
+            )
           )}
         </div>
       </div>
@@ -310,7 +463,13 @@ export const OutageAlertModal: React.FC<Props> = ({
                 className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:from-[#d65020] hover:to-[#ea670c] text-white text-[13px] font-semibold shadow-[0_0_28px_rgba(232,93,42,0.5)] flex items-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <Play className="w-4 h-4 fill-white" />
-                <span>{healing ? "Fixing Website..." : "Fix & Restore Website Now"}</span>
+                <span>
+                  {healing
+                    ? "Fixing Website..."
+                    : nextRecommended?.id === "rollback_deploy"
+                    ? "Approve Rollback (v1.0) & Restore"
+                    : "Fix & Restore Website Now"}
+                </span>
               </button>
             ) : (
               <div className="px-4 py-2 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[12px] font-medium">

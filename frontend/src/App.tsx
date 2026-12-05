@@ -1750,6 +1750,7 @@ export function App() {
           data.incidents.find((i) => i.status !== "Resolved" && i.status !== "Rejected") ??
           null
         }
+        incidents={data.incidents}
         server={data.servers[0] ?? null}
         forceOpenKey={alertOpenNonce}
         onHealNow={async (incId) => {
