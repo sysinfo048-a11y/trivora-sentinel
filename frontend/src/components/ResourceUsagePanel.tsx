@@ -59,28 +59,31 @@ export const ResourceUsagePanel: React.FC<Props> = React.memo(
     const netPct = Math.min(100, Math.round((usage.networkTx / 50) * 100));
 
     return (
-      <div className="bg-[#111116]/95 border border-[#1E1E26] hover:border-[#2B2B36] rounded-[11px] flex flex-col justify-between transition-colors shadow-[0_8px_28px_rgba(0,0,0,0.35)] h-full">
+      <div className="glass-card rounded-[12px] flex flex-col justify-between transition-colors h-full">
         {/* Header */}
-        <div className="px-4 py-3 border-b border-[#1C1C24] flex items-center justify-between">
+        <div className="px-4 py-3 border-b border-[#25324D] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-6 h-6 rounded-[6px] bg-[#17171E] border border-[#262632] flex items-center justify-center text-zinc-300">
-              <Activity className="w-3.5 h-3.5 text-[#E85D2A]" />
+            <div className="w-7 h-7 rounded-[7px] bg-sky-500/15 border border-sky-400/35 flex items-center justify-center text-sky-300">
+              <Activity className="w-3.5 h-3.5" />
             </div>
-            <span className="text-[13px] font-semibold text-zinc-100">
-              Resource Usage <span className="text-emerald-400 text-[11px] font-normal">(Live)</span>
-            </span>
+            <div>
+              <span className="text-[13.5px] font-semibold text-white">
+                Server Health Meters
+              </span>
+              <span className="text-emerald-300 text-[11px] font-medium ml-1.5">(Live)</span>
+            </div>
           </div>
-          <span className="text-[10.5px] px-2 py-0.5 rounded bg-[#17171E] border border-[#252530] text-zinc-400 tabular-nums">
-            nuve-store-01
+          <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-slate-800/90 border border-slate-600/60 text-sky-200 tabular-nums font-medium">
+            Nuvé Store
           </span>
         </div>
 
         {/* Segmented Meters */}
         <div className="px-4 py-3.5 space-y-3.5">
-          <SegmentedBar label="CPU Load" value={usage.cpuLoad} warnAt={75} critAt={90} />
-          <SegmentedBar label="Memory Used" value={usage.memory} warnAt={72} critAt={88} />
-          <SegmentedBar label="Storage Used" value={usage.diskIo} warnAt={80} critAt={92} />
-          <SegmentedBar label="Network Throughput" value={netPct} unit="%" warnAt={85} critAt={95} />
+          <SegmentedBar label="CPU Processor Load" value={usage.cpuLoad} warnAt={75} critAt={90} />
+          <SegmentedBar label="Memory (RAM) Used" value={usage.memory} warnAt={72} critAt={88} />
+          <SegmentedBar label="Disk Storage Used" value={usage.diskIo} warnAt={80} critAt={92} />
+          <SegmentedBar label="Visitor Traffic Load" value={netPct} unit="%" warnAt={85} critAt={95} />
         </div>
 
         {/* Bottom Minor Anomalies Sub-Card */}

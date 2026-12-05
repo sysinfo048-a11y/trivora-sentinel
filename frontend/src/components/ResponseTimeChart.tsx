@@ -116,21 +116,26 @@ export const ResponseTimeChart: React.FC<Props> = React.memo(
     const alignRight = tooltipLeftPct > 56;
 
     return (
-      <div className="bg-[#111116]/95 border border-[#1E1E26] hover:border-[#2B2B36] rounded-[11px] flex flex-col transition-colors shadow-[0_8px_28px_rgba(0,0,0,0.35)]">
+      <div className="glass-card rounded-[12px] flex flex-col transition-colors">
         {/* Header */}
-        <div className="px-4 py-3 border-b border-[#1C1C24] flex flex-wrap items-center justify-between gap-2.5">
+        <div className="px-4 py-3 border-b border-[#25324D] flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="w-6 h-6 rounded-[6px] bg-[#17171E] border border-[#262632] flex items-center justify-center text-zinc-300">
-              <Clock className="w-3.5 h-3.5 text-[#E85D2A]" />
+            <div className="w-7 h-7 rounded-[7px] bg-orange-500/15 border border-orange-400/35 flex items-center justify-center text-orange-300">
+              <Clock className="w-3.5 h-3.5" />
             </div>
-            <span className="text-[13px] font-semibold text-zinc-100">
-              Real-Time Telemetry Stream
-            </span>
+            <div>
+              <span className="text-[13.5px] font-semibold text-white">
+                Live Website Speed, CPU &amp; Memory
+              </span>
+              <span className="hidden sm:inline text-[11px] text-slate-400 ml-2">
+                Updated live every second
+              </span>
+            </div>
             <span
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${
                 liveStreaming
-                  ? "bg-emerald-500/12 border-emerald-500/30 text-emerald-400"
-                  : "bg-zinc-800/60 border-zinc-700 text-zinc-400"
+                  ? "bg-emerald-500/18 border-emerald-400/45 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.22)]"
+                  : "bg-slate-800/70 border-slate-700 text-slate-400"
               }`}
             >
               <span
@@ -243,7 +248,7 @@ export const ResponseTimeChart: React.FC<Props> = React.memo(
               )}
             </button>
           </div>
-          <span className="text-[10.5px] text-zinc-500">Dual scale: ms (left) · % (right)</span>
+          <span className="text-[10.5px] text-slate-400">Left: Page speed (ms) · Right: Server load (%)</span>
         </div>
 
         {/* SVG Canvas */}

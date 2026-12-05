@@ -60,22 +60,22 @@ type NavKey =
   | "settings";
 
 const MAIN_NAV: { key: NavKey; label: string; icon: React.FC<{ className?: string }> }[] = [
-  { key: "dashboard", label: "Dashboard", icon: Home },
-  { key: "servers", label: "Servers", icon: Server },
-  { key: "ai-agents", label: "AI Agents", icon: Bot },
-  { key: "uptime", label: "Uptime Monitor", icon: Clock },
-  { key: "alerts-incidents", label: "Alerts & Incidents", icon: AlertCircle },
-  { key: "self-healing", label: "Self-Healing", icon: ShieldCheck },
-  { key: "logs-rca", label: "Logs & RCA", icon: FileText },
-  { key: "performance", label: "Performance", icon: TrendingUp },
-  { key: "analytics", label: "Analytics", icon: BarChart3 },
-  { key: "knowledge-base", label: "Knowledge Base", icon: BookOpen },
+  { key: "dashboard", label: "Live Overview", icon: Home },
+  { key: "servers", label: "Watched Website", icon: Server },
+  { key: "ai-agents", label: "AI Team (4 Agents)", icon: Bot },
+  { key: "uptime", label: "Uptime & Speed", icon: Clock },
+  { key: "alerts-incidents", label: "Problems & Alerts", icon: AlertCircle },
+  { key: "self-healing", label: "Auto-Fix & Safety", icon: ShieldCheck },
+  { key: "logs-rca", label: "Website Logs", icon: FileText },
+  { key: "performance", label: "System Speed", icon: TrendingUp },
+  { key: "analytics", label: "AI Accuracy Report", icon: BarChart3 },
+  { key: "knowledge-base", label: "Past Fix Memory", icon: BookOpen },
 ];
 
 const SUPPORT_NAV: { key: NavKey; label: string; icon: React.FC<{ className?: string }> }[] = [
-  { key: "architecture", label: "Architecture", icon: Layers },
-  { key: "help-support", label: "Help & Support", icon: HelpCircle },
-  { key: "settings", label: "Settings", icon: Settings },
+  { key: "architecture", label: "How It Works", icon: Layers },
+  { key: "help-support", label: "Judge Demo Guide", icon: HelpCircle },
+  { key: "settings", label: "Settings & AI Key", icon: Settings },
 ];
 
 const MiniEqualizer: React.FC<{ value: number }> = ({ value }) => {
@@ -116,6 +116,7 @@ export function App() {
   const [drawerServerId, setDrawerServerId] = useState<string | null>(null);
   const [showSimModal, setShowSimModal] = useState<boolean>(false);
   const [showAiModal, setShowAiModal] = useState<boolean>(false);
+  const [showPitchGuide, setShowPitchGuide] = useState<boolean>(false);
   const [showNotifPopover, setShowNotifPopover] = useState<boolean>(false);
   const [simulating, setSimulating] = useState<boolean>(false);
   const [alertOpenNonce, setAlertOpenNonce] = useState<number>(0);
@@ -315,6 +316,19 @@ export function App() {
       await api.demoBadDeploy();
       await loadDashboard();
       setShowSimModal(false);
+    } catch (err) {
+      handleActionError(err);
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  const handleResetAll = async () => {
+    setSimulating(true);
+    setActionError(null);
+    try {
+      await api.demoControl({ reset: true });
+      await loadDashboard();
     } catch (err) {
       handleActionError(err);
     } finally {
@@ -634,17 +648,17 @@ export function App() {
       {/* Left Sidebar (Desktop) */}
       <aside
         className={`hidden md:flex ${
-          sidebarCollapsed ? "w-[68px]" : "w-[228px]"
-        } shrink-0 bg-[#0D0D10] border-r border-[#1A1A20] flex-col transition-all duration-200 select-none`}
+          sidebarCollapsed ? "w-[68px]" : "w-[234px]"
+        } shrink-0 bg-gradient-to-b from-[#0E162B] to-[#0A101F] border-r border-[#243252] flex-col transition-all duration-200 select-none`}
       >
-        <div className="h-[52px] px-3.5 border-b border-[#17171C] flex items-center justify-between">
+        <div className="h-[54px] px-3.5 border-b border-[#202C48] flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-6 h-6 rounded-[6px] bg-[#E85D2A] flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(232,93,42,0.35)]">
+            <div className="w-7 h-7 rounded-[7px] bg-gradient-to-br from-[#F97316] to-[#E85D2A] flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(249,115,22,0.5)]">
               <Zap className="w-3.5 h-3.5 text-white fill-white" />
             </div>
             {!sidebarCollapsed && (
-              <span className="text-[13.5px] font-semibold tracking-tight text-white truncate">
-                Project Sentinel
+              <span className="text-[14px] font-bold tracking-tight text-white truncate">
+                Trivora Sentinel
               </span>
             )}
           </div>
@@ -755,8 +769,8 @@ export function App() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0 bg-[#08080A] bg-[radial-gradient(ellipse_at_top_right,rgba(232,93,42,0.10),transparent_45%),radial-gradient(ellipse_at_bottom_left,rgba(56,189,248,0.06),transparent_45%)]">
-        <header className="h-[52px] px-3 sm:px-5 border-b border-[#18181E] flex items-center justify-between gap-2 sm:gap-4 bg-[#0B0B0E]">
+      <div className="flex-1 flex flex-col min-w-0 bg-[#0B1120] bg-[radial-gradient(ellipse_at_top_right,rgba(249,115,22,0.14),transparent_48%),radial-gradient(ellipse_at_top_left,rgba(56,189,248,0.12),transparent_48%),radial-gradient(ellipse_at_bottom_center,rgba(99,102,241,0.08),transparent_55%)]">
+        <header className="h-[54px] px-3 sm:px-5 border-b border-[#22304C] flex items-center justify-between gap-2 sm:gap-4 bg-[#0D1528]/90 backdrop-blur-md">
           <div className="flex items-center gap-2 flex-1 min-w-0">
             <button
               type="button"
@@ -897,37 +911,55 @@ export function App() {
         <main className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-[20px] font-semibold tracking-tight text-white">
-                Welcome back, <span className="text-[#E85D2A]">Sentinel</span>
+              <h1 className="text-[21px] font-bold tracking-tight text-white">
+                Trivora Sentinel <span className="text-[#F97316]">· Live Control Room</span>
               </h1>
-              <p className="text-[12px] text-[#7D7D89] mt-0.5">
-                Global uptime at{" "}
-                <span className="text-[#E85D2A] font-medium tabular-nums">
+              <p className="text-[12.5px] text-slate-300 mt-0.5">
+                Watches the <strong className="text-white">Nuvé. Store</strong> every second · Global Uptime{" "}
+                <span className="text-emerald-300 font-semibold tabular-nums">
                   {data.kpis.globalUptime}%
                 </span>{" "}
-                · Monitoring Nuvé. Fashion Store with{" "}
-                <span className="text-zinc-300">
-                  {data.settings.autonomousMode ? "Auto-Fix Mode ON" : "Human Approval Gate"}
-                </span>
-                .
+                · Mode:{" "}
+                <button
+                  type="button"
+                  onClick={() => handleUpdateSettings({ autonomousMode: !data.settings.autonomousMode })}
+                  className="underline decoration-dotted text-sky-300 hover:text-sky-200 cursor-pointer font-medium"
+                  title="Click to switch between Human Approval Popup and Hands-Free Auto-Fix"
+                >
+                  {data.settings.autonomousMode ? "Hands-Free Auto-Fix ON" : "Ask Human Before Fixing"}
+                </button>
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => setShowPitchGuide((v) => !v)}
+                className={`h-8 px-3 rounded-[8px] border text-[12px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  showPitchGuide
+                    ? "bg-violet-500/25 border-violet-400/60 text-violet-200 shadow-[0_0_16px_rgba(139,92,246,0.3)]"
+                    : "bg-[#162038] hover:bg-[#1D2947] border-[#2D3E63] text-violet-200"
+                }`}
+                title="Show quick step-by-step talking points for explaining to hackathon judges"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-violet-300" />
+                <span>Judge Script</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setShowAiModal(true)}
-                className="h-8 px-3 rounded-[7px] bg-[#14141A] hover:bg-[#1C1C24] border border-[#2B2B36] text-zinc-200 text-[12px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Configure AI Model & API Key"
+                className="h-8 px-3 rounded-[8px] bg-[#162038] hover:bg-[#1D2947] border border-[#2D3E63] text-slate-100 text-[12px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Choose AI Engine & API Key"
               >
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    data.settings.geminiConfigured ? "bg-emerald-400" : "bg-amber-400"
+                    data.settings.geminiConfigured ? "bg-emerald-400 shadow-[0_0_8px_#34d399]" : "bg-amber-400"
                   }`}
                 />
-                <Cpu className="w-3.5 h-3.5 text-[#E85D2A]" />
+                <Cpu className="w-3.5 h-3.5 text-[#F97316]" />
                 <span className="font-mono text-[11.5px]">
-                  {data.settings.aiModel || "gemini-3.5-flash-lite"}
+                  {data.settings.aiModel || "gemma-4-31b-it"}
                 </span>
               </button>
 
@@ -935,49 +967,87 @@ export function App() {
                 href="/control"
                 target="_blank"
                 rel="noreferrer"
-                className="h-8 px-3 rounded-[7px] bg-[#161922] hover:bg-[#1E2330] border border-[#2D3648] text-sky-300 text-[12px] font-medium flex items-center gap-1.5 transition-colors"
-                title="Open Judge Telemetry Control Deck (CPU / Memory / Latency / Faults)"
+                className="h-8 px-3 rounded-[8px] bg-sky-500/18 hover:bg-sky-500/28 border border-sky-400/50 text-sky-200 text-[12px] font-semibold flex items-center gap-1.5 transition-colors shadow-[0_0_14px_rgba(56,189,248,0.18)]"
+                title="Open Judge Telemetry Sliders (CPU / Memory / Speed)"
               >
-                <Sparkles className="w-3.5 h-3.5 text-sky-400" />
-                <span>Judge Control</span>
-                <ExternalLink className="w-3 h-3 opacity-75" />
+                <Sparkles className="w-3.5 h-3.5 text-sky-300" />
+                <span>CPU &amp; Speed Sliders</span>
+                <ExternalLink className="w-3 h-3 opacity-80" />
               </a>
 
               <button
                 type="button"
                 onClick={() => setShowSimModal(true)}
-                className="h-8 px-3 rounded-[7px] bg-[#24120D] hover:bg-[#321811] border border-[#5B2516] text-[#F26B3A] text-[12px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-8 px-3 rounded-[8px] bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:brightness-110 text-white text-[12px] font-semibold flex items-center gap-1.5 transition-all shadow-[0_0_18px_rgba(249,115,22,0.35)] cursor-pointer"
               >
-                <Zap className="w-3.5 h-3.5" />
-                <span>Chaos Controls</span>
+                <Zap className="w-3.5 h-3.5 fill-white" />
+                <span>Test Failure</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setActiveNav("alerts-incidents")}
-                className="h-8 px-3 rounded-[7px] bg-[#141418] hover:bg-[#1B1B21] border border-[#24242C] text-zinc-200 text-[12px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                disabled={simulating}
+                onClick={handleResetAll}
+                className="h-8 px-3 rounded-[8px] bg-emerald-500/18 hover:bg-emerald-500/28 border border-emerald-400/45 text-emerald-200 text-[12px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                title="Reset Storefront back to clean 200 OK baseline"
               >
-                <AlertTriangle className="w-3.5 h-3.5 text-zinc-400" />
-                <span>View Alerts</span>
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
+                <span>Restore Clean</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleRefresh}
-                className="w-8 h-8 rounded-[7px] bg-[#141418] hover:bg-[#1B1B21] border border-[#24242C] text-zinc-400 hover:text-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-[8px] bg-[#162038] hover:bg-[#1D2947] border border-[#2D3E63] text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                title="Refresh metrics now"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
               </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveNav("settings")}
-                className="w-8 h-8 rounded-[7px] bg-[#141418] hover:bg-[#1B1B21] border border-[#24242C] text-zinc-400 hover:text-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <Settings className="w-3.5 h-3.5" />
-              </button>
             </div>
           </div>
+
+          {showPitchGuide && (
+            <div className="glass-card rounded-[12px] p-4 border border-violet-400/45 animate-card-enter space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="text-[13px] font-bold text-violet-200 flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-violet-300" />
+                  <span>What to Say to the Judges (4-Step Live Story)</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPitchGuide(false)}
+                  className="text-xs text-slate-400 hover:text-white cursor-pointer"
+                >
+                  Hide
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-[12px]">
+                {[
+                  {
+                    step: "1. Real Monitoring",
+                    text: "This watches a real live e-commerce store every second — checking page load speed, CPU, and memory without touching fake numbers.",
+                  },
+                  {
+                    step: "2. Break It Live",
+                    text: "Open 'CPU & Speed Sliders' or click 'Test Failure' to spike CPU above 90%, leak RAM, or crash the store to 503.",
+                  },
+                  {
+                    step: "3. AI Explains & Asks",
+                    text: "Trivora spots the problem in seconds, reads sanitized logs (customer PII redacted), predicts or alerts, and pops up one safe Fix button.",
+                  },
+                  {
+                    step: "4. Proof & Report",
+                    text: "Click 'Fix & Restore Website Now'. Sentinel fixes the store, proves recovery with 3 checks, and generates a downloadable report.",
+                  },
+                ].map((card) => (
+                  <div key={card.step} className="p-3 rounded-lg bg-[#0D1426]/85 border border-violet-400/25 space-y-1">
+                    <div className="font-bold text-white">{card.step}</div>
+                    <p className="text-slate-300 text-[11.5px] leading-snug">{card.text}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div key={activeNav} className="animate-view-enter space-y-4">
           {activeNav !== "dashboard" ? (
@@ -1256,8 +1326,8 @@ export function App() {
                   return (
                     <div
                       key={card.title}
-                      className="bg-[#111116]/95 border border-[#22222B] hover:border-[#343442] rounded-[11px] overflow-hidden flex flex-col justify-between transition-colors shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
-                      style={{ borderTop: `2px solid ${card.accent}` }}
+                      className="glass-card glass-card-hover rounded-[12px] overflow-hidden flex flex-col justify-between"
+                      style={{ borderTop: `2.5px solid ${card.accent}` }}
                     >
                       <div className="p-4 pb-3.5">
                         <div className="flex items-center justify-between gap-2">
@@ -1298,7 +1368,7 @@ export function App() {
                         </div>
                       </div>
 
-                      <div className="px-4 py-2 bg-[#15151B] border-t border-[#1F1F27] flex items-center justify-between text-[11px]">
+                      <div className="px-4 py-2 bg-[#162038]/85 border-t border-[#24324E] flex items-center justify-between text-[11px]">
                         <span className="text-zinc-400">{card.footer}</span>
                         <span
                           className={`px-1.5 py-0.5 rounded-[5px] text-[10.5px] font-medium tabular-nums ${
@@ -1363,7 +1433,7 @@ export function App() {
               </div>
 
               {/* Row 3: Server Summary Table */}
-              <div className="bg-[#111114] border border-[#1E1E24] rounded-[10px] overflow-hidden">
+              <div className="glass-card rounded-[12px] overflow-hidden">
                 <div className="px-4 py-3 border-b border-[#1C1C22] flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <div className="w-6 h-6 rounded-[6px] bg-[#17171C] border border-[#25252D] flex items-center justify-center text-zinc-400">

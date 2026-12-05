@@ -113,6 +113,25 @@ export const api = {
     const { data } = await http.post<{ ok: boolean; selected: string }>("/demo/roulette");
     return data;
   },
+  demoReset: async (): Promise<{ ok: boolean }> => {
+    const { data } = await http.post<{ ok: boolean }>("/demo/reset");
+    return data;
+  },
+  demoControl: async (payload: {
+    cpu_pct?: number;
+    mem_pct?: number;
+    latency_ms?: number;
+    crashed?: boolean;
+    stuck?: boolean;
+    slow?: boolean;
+    leak?: boolean;
+    bad_deploy?: boolean;
+    auto_fault?: boolean;
+    reset?: boolean;
+  }): Promise<{ ok: boolean }> => {
+    const { data } = await http.post<{ ok: boolean }>("/demo/control", payload);
+    return data;
+  },
   demoSafetyTest: async (): Promise<{
     lines: string[];
     redactedCount: number;
