@@ -8,29 +8,35 @@ TIMEOUT = httpx.Timeout(5.0)
 ADMIN_TIMEOUT = httpx.Timeout(10.0)
 
 
+def _client(timeout: httpx.Timeout = TIMEOUT) -> httpx.AsyncClient:
+    # Skip loading system CA store for plain HTTP targets (avoids ~600ms Windows SSL init per probe)
+    use_ssl = settings.victim_url.lower().startswith("https://")
+    return httpx.AsyncClient(timeout=timeout, verify=use_ssl)
+
+
 async def metrics() -> dict:
-    async with httpx.AsyncClient(timeout=TIMEOUT) as c:
+    async with _client(TIMEOUT) as c:
         r = await c.get(f"{settings.victim_url}/metrics")
         r.raise_for_status()
         return r.json()
 
 
 async def health() -> dict:
-    async with httpx.AsyncClient(timeout=TIMEOUT) as c:
+    async with _client(TIMEOUT) as c:
         r = await c.get(f"{settings.victim_url}/health")
         r.raise_for_status()
         return r.json()
 
 
 async def logs() -> dict:
-    async with httpx.AsyncClient(timeout=TIMEOUT) as c:
+    async with _client(TIMEOUT) as c:
         r = await c.get(f"{settings.victim_url}/logs")
         r.raise_for_status()
         return r.json()
 
 
 async def admin_reset() -> dict:
-    async with httpx.AsyncClient(timeout=ADMIN_TIMEOUT) as c:
+    async with _client(ADMIN_TIMEOUT) as c:
         r = await c.post(
             f"{settings.victim_url}/admin/reset",
             headers={"X-Admin-Token": settings.victim_admin_token},
@@ -40,7 +46,7 @@ async def admin_reset() -> dict:
 
 
 async def admin_leak() -> dict:
-    async with httpx.AsyncClient(timeout=ADMIN_TIMEOUT) as c:
+    async with _client(ADMIN_TIMEOUT) as c:
         r = await c.post(
             f"{settings.victim_url}/admin/leak",
             headers={"X-Admin-Token": settings.victim_admin_token},
@@ -50,7 +56,7 @@ async def admin_leak() -> dict:
 
 
 async def admin_crash() -> dict:
-    async with httpx.AsyncClient(timeout=ADMIN_TIMEOUT) as c:
+    async with _client(ADMIN_TIMEOUT) as c:
         r = await c.post(
             f"{settings.victim_url}/admin/crash",
             headers={"X-Admin-Token": settings.victim_admin_token},
@@ -60,7 +66,7 @@ async def admin_crash() -> dict:
 
 
 async def admin_slow() -> dict:
-    async with httpx.AsyncClient(timeout=ADMIN_TIMEOUT) as c:
+    async with _client(ADMIN_TIMEOUT) as c:
         r = await c.post(
             f"{settings.victim_url}/admin/slow",
             headers={"X-Admin-Token": settings.victim_admin_token},
@@ -70,7 +76,7 @@ async def admin_slow() -> dict:
 
 
 async def admin_stuck() -> dict:
-    async with httpx.AsyncClient(timeout=ADMIN_TIMEOUT) as c:
+    async with _client(ADMIN_TIMEOUT) as c:
         r = await c.post(
             f"{settings.victim_url}/admin/stuck",
             headers={"X-Admin-Token": settings.victim_admin_token},
@@ -80,7 +86,7 @@ async def admin_stuck() -> dict:
 
 
 async def admin_deploy(slow_ms: int = 2000, version: str = "1.1-slow") -> dict:
-    async with httpx.AsyncClient(timeout=ADMIN_TIMEOUT) as c:
+    async with _client(ADMIN_TIMEOUT) as c:
         r = await c.post(
             f"{settings.victim_url}/admin/deploy",
             params={"slow_ms": slow_ms, "version": version},
@@ -91,7 +97,7 @@ async def admin_deploy(slow_ms: int = 2000, version: str = "1.1-slow") -> dict:
 
 
 async def admin_rollback() -> dict:
-    async with httpx.AsyncClient(timeout=ADMIN_TIMEOUT) as c:
+    async with _client(ADMIN_TIMEOUT) as c:
         r = await c.post(
             f"{settings.victim_url}/admin/rollback",
             headers={"X-Admin-Token": settings.victim_admin_token},
@@ -101,7 +107,7 @@ async def admin_rollback() -> dict:
 
 
 async def get_deploy() -> dict:
-    async with httpx.AsyncClient(timeout=TIMEOUT) as c:
+    async with _client(TIMEOUT) as c:
         r = await c.get(
             f"{settings.victim_url}/admin/deploy",
             headers={"X-Admin-Token": settings.victim_admin_token},
@@ -111,7 +117,7 @@ async def get_deploy() -> dict:
 
 
 async def admin_log_injection() -> dict:
-    async with httpx.AsyncClient(timeout=ADMIN_TIMEOUT) as c:
+    async with _client(ADMIN_TIMEOUT) as c:
         r = await c.post(
             f"{settings.victim_url}/admin/log-injection",
             headers={"X-Admin-Token": settings.victim_admin_token},
@@ -122,8 +128,8 @@ async def admin_log_injection() -> dict:
 
 async def probe_products() -> dict:
     """Measure real wall-clock GET /api/products probe (status, item count, latency)."""
-    t0 = time.perf_counter()
-    async with httpx.AsyncClient(timeout=TIMEOUT) as c:
+    async with _client(TIMEOUT) as c:
+        t0 = time.perf_counter()
         r = await c.get(f"{settings.victim_url}/api/products")
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         items_count = 0

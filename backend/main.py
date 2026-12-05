@@ -449,6 +449,8 @@ async def demo_reset() -> dict:
         data = await victim_client.admin_reset()
     except Exception as e:
         raise HTTPException(502, f"victim unreachable: {e}") from e
+    for inc in db.active_incidents():
+        db.update_incident(inc["id"], status="rejected")
     return {"ok": True, "victim": data}
 
 

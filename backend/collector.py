@@ -304,9 +304,9 @@ async def poll_once() -> dict | None:
     else:
         _consecutive_slow = 0
 
-    # Check statistical detector across recent observed samples
+    # Check statistical detector across recent observed samples & probe latencies
     samples = db.recent_samples(30)
-    anomaly = detector.evaluate(samples)
+    anomaly = detector.evaluate(samples, probe_latencies=list(_probe_history))
     if anomaly:
         ev = dict(anomaly["evidence"])
         ev["deploy_slow_ms"] = metrics_res.get("deploy_slow_ms", 0)
@@ -325,7 +325,7 @@ async def poll_once() -> dict | None:
     if _consecutive_slow >= 2:
         deploy_slow_ms = int(metrics_res.get("deploy_slow_ms") or 0)
         mem_now = float(sample.get("mem_pct") or 0.0)
-        is_bad_deploy = deploy_slow_ms > 0 or mem_now < runtime.mem_warn_pct
+        is_bad_deploy = deploy_slow_ms > 0
         inc_type = "bad_deploy" if is_bad_deploy else "latency_degradation"
         ev = {
             "consecutive_slow_probes": _consecutive_slow,

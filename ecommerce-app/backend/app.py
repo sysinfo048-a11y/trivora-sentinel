@@ -7,6 +7,7 @@ including a persistent deploy.json regression that survives runtime resets.
 from __future__ import annotations
 
 import asyncio
+import gc
 import json
 import os
 import sqlite3
@@ -243,6 +244,7 @@ class StoreRuntime:
         self.slow_mode = False
         self.stuck_mode = False
         self.leaked_blocks.clear()
+        gc.collect()
         self.started_at = time.time()
         self.log("INFO  [Sentinel Reset] Runtime state cleared; deploy.json version=" + str(load_deploy().get("version")))
         return self.metrics()
@@ -268,11 +270,12 @@ class StoreRuntime:
         return {"ok": True, "injected_fault": "stuck"}
 
     def _p95_latency_ms(self) -> float:
-        # Consider recent API/storefront samples (excluding /metrics and /health)
+        # Consider recent API/storefront samples within the last 12 seconds (excluding control probes)
+        cutoff = time.time() - 12.0
         durations = sorted(
             r["duration_ms"]
             for r in list(self.request_log)[-200:]
-            if r["path"] not in ("/metrics", "/health", "/prometheus", "/logs")
+            if r.get("ts", 0) >= cutoff and r["path"] not in ("/metrics", "/health", "/prometheus", "/logs")
         )
         if not durations:
             return 0.0

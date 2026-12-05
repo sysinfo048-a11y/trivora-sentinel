@@ -7,8 +7,8 @@ $ErrorActionPreference = "Stop"
 $headers = @{}
 if ($DemoToken) { $headers["X-Demo-Token"] = $DemoToken }
 
-Write-Host "[1/6] Checking clean baseline on $SentinelUrl ..."
-Invoke-RestMethod -Method Post -Uri "$SentinelUrl/api/demo/rollback" -Headers $headers | Out-Null
+Write-Host "[1/6] Resetting clean baseline on $SentinelUrl ..."
+Invoke-RestMethod -Method Post -Uri "$SentinelUrl/api/demo/reset" -Headers $headers | Out-Null
 Start-Sleep -Seconds 2
 
 Write-Host "[2/6] Triggering Bad Deploy Trap (deploy.json slow_ms=2000) ..."
@@ -18,7 +18,7 @@ $inc = $null
 for ($i = 0; $i -lt 20; $i++) {
   Invoke-RestMethod -Method Post -Uri "$SentinelUrl/api/tick" | Out-Null
   $dash = Invoke-RestMethod -Method Get -Uri "$SentinelUrl/api/dashboard"
-  $inc = $dash.incidents | Where-Object { $_.scenario -eq "bad_deploy" -and $_.status -ne "Resolved" -and $_.recommendedActions.Count -gt 0 } | Select-Object -First 1
+  $inc = $dash.incidents | Where-Object { $_.scenario -eq "bad_deploy" -and $_.status -ne "Resolved" -and $_.status -ne "Rejected" -and $_.recommendedActions.Count -gt 0 } | Select-Object -First 1
   if ($inc) { break }
   Start-Sleep -Seconds 1
 }

@@ -17,7 +17,8 @@ try {
 
 try {
   $sp = Invoke-RestMethod -Method Get -Uri "$StoreUrl/api/products" -TimeoutSec 3
-  Write-Host "[OK] Storefront /api/products -> $($sp.Count) products"
+  $count = if ($sp.items) { $sp.items.Count } else { $sp.Count }
+  Write-Host "[OK] Storefront /api/products -> $count products"
 } catch {
   Write-Error "[FAIL] Storefront /api/products failed"
   exit 1
@@ -25,7 +26,7 @@ try {
 
 try {
   $bh = Invoke-RestMethod -Method Get -Uri "$SentinelUrl/api/health" -TimeoutSec 3
-  Write-Host "[OK] Sentinel $SentinelUrl/api/health -> $($bh.status)"
+  Write-Host "[OK] Sentinel $SentinelUrl/api/health -> ok=$($bh.ok) model=$($bh.model)"
 } catch {
   Write-Error "[FAIL] Sentinel unreachable at $SentinelUrl"
   exit 1

@@ -96,7 +96,7 @@ def run_incident_scenario(client: httpx.Client, spec: dict, token: str | None) -
     headers = _headers(token)
 
     # Ensure clean baseline first
-    client.post("/api/demo/rollback", headers=headers)
+    client.post("/api/demo/reset", headers=headers)
     time.sleep(1.5)
 
     r = client.post(spec["trigger_endpoint"], headers=headers)

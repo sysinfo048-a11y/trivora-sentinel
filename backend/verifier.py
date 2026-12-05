@@ -11,7 +11,7 @@ async def verify(before: dict | None = None, attempts: int = 1) -> dict:
     good_streak = 0
     last_checks: list[dict] = []
     last_after: dict | None = None
-    max_wait = 6.0 if attempts == 1 else min(settings.verify_timeout_s, 25.0)
+    max_wait = 10.0 if attempts == 1 else min(settings.verify_timeout_s, 25.0)
 
     while time.time() - t0 < max_wait:
         checks_this_round: list[dict] = []
@@ -53,7 +53,7 @@ async def verify(before: dict | None = None, attempts: int = 1) -> dict:
         except Exception as e:
             last_checks = [{"name": "Storefront reachability", "observed": str(e), "threshold": "200 OK", "passed": False}]
             good_streak = 0
-        await asyncio.sleep(1.0)
+        await asyncio.sleep(0.75)
 
     return {
         "recovered": False,

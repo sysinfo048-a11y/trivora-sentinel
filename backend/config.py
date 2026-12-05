@@ -1,9 +1,11 @@
 import os
 from dataclasses import dataclass
+from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
 
 
 @dataclass(frozen=True)
@@ -21,7 +23,7 @@ class Settings:
     service_role: str = os.getenv("SERVICE_ROLE", "Fashion E-Commerce · Nuvé.")
 
     # storage + loop
-    db_path: str = os.getenv("DB_PATH", "sentinel.db")
+    db_path: str = os.getenv("DB_PATH", str(BASE_DIR / "sentinel.db"))
     poll_seconds: float = float(os.getenv("POLL_SECONDS", "1.5"))
     mem_warn_pct: float = float(os.getenv("MEM_WARN_PCT", "75"))
     latency_warn_ms: float = float(os.getenv("LATENCY_WARN_MS", "1000"))

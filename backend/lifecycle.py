@@ -70,7 +70,7 @@ async def run_incident(iid: str, action_override: str | None = None, actor: str 
                     "recovered": False,
                     "duration_s": 0.0,
                     "before": before_view,
-                    "after": None,
+                    "after": attempts[-1].get("after") if attempts else None,
                     "checks": attempts[-1].get("checks", []) if attempts else [],
                     "attempts": len(attempts),
                     "attempts_log": attempts,
