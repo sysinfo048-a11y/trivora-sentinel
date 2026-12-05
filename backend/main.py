@@ -42,16 +42,38 @@ from runtime import runtime
 DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 
 
+async def _keep_alive_loop() -> None:
+    """Self-ping Render public health endpoints every 5 min to prevent free-tier cold sleep."""
+    import httpx
+
+    render_ext = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    if not render_ext:
+        return
+    while True:
+        await asyncio.sleep(300.0)
+        targets = [f"{render_ext}/api/health"]
+        if settings.public_store_url:
+            targets.append(f"{settings.public_store_url.rstrip('/')}/health")
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            for url in targets:
+                try:
+                    await client.get(url)
+                except Exception:
+                    pass
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db.init()
     task = asyncio.create_task(collector.run())
+    keep_alive_task = asyncio.create_task(_keep_alive_loop())
     yield
-    task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    for bg in (task, keep_alive_task):
+        bg.cancel()
+        try:
+            await bg
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(
@@ -432,6 +454,7 @@ def toggle_kill_switch(req: KillSwitchRequest, request: Request) -> dict:
 # demo controls (token-gated)
 # --------------------------------------------------------------------------- #
 @app.post("/api/demo/inject", dependencies=[Depends(auth.require_demo_token)])
+@app.post("/api/demo/leak", dependencies=[Depends(auth.require_demo_token)])
 async def demo_inject() -> dict:
     try:
         data = await victim_client.admin_leak()

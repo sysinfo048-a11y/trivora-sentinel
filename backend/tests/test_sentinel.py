@@ -498,6 +498,57 @@ def test_predictive_warning_fires_without_action(monkeypatch):
     assert rca._fallback("predictive_warning", out["evidence"])["candidates"] == []
 
 
+def test_collector_metrics_unreachable_opens_detected_outage(monkeypatch):
+    import collector  # noqa: E402
+    import httpx  # noqa: E402
+
+    monkeypatch.setattr(collector, "_schedule_diagnose", lambda *a, **k: None)
+
+    async def _down_metrics():
+        raise httpx.ConnectError("connection refused")
+
+    async def _down_probe():
+        raise httpx.ConnectError("connection refused")
+
+    monkeypatch.setattr(collector.victim_client, "metrics", _down_metrics)
+    monkeypatch.setattr(collector.victim_client, "probe_products", _down_probe)
+
+    asyncio.run(collector.poll_once())
+    inc = db.active_incident()
+    assert inc is not None
+    assert inc["status"] == "detected"
+    assert inc["type"] == "service_outage"
+    assert "Store unreachable" in (inc.get("root_cause") or "")
+
+
+def test_demo_leak_aliases_demo_inject(monkeypatch):
+    import collector  # noqa: E402
+    import main  # noqa: E402
+
+    async def _noop():
+        await asyncio.sleep(0)
+
+    monkeypatch.setattr(collector, "run", _noop)
+    called = {"n": 0}
+
+    async def _fake_leak():
+        called["n"] += 1
+        return {"ok": True, "injected_fault": "leak_active"}
+
+    monkeypatch.setattr(main.victim_client, "admin_leak", _fake_leak)
+    prev_tok = settings.demo_token
+    object.__setattr__(settings, "demo_token", "")
+    try:
+        with TestClient(main.app) as client:
+            r1 = client.post("/api/demo/leak")
+            r2 = client.post("/api/demo/inject")
+            assert r1.status_code == 200 and r2.status_code == 200
+            assert called["n"] == 2
+    finally:
+        object.__setattr__(settings, "demo_token", prev_tok)
+
+
+
 
 def test_detector_predictive_warning_below_threshold():
     # Steady climb: 66% -> 70.5% over 6s (~45%/min), still below the 75% warn line.

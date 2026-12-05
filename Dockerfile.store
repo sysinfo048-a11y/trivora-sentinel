@@ -12,5 +12,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY ecommerce-app/backend/ ./
 COPY --from=store-ui-builder /build/dist /app/ecommerce-app/frontend/dist
 
+ENV AUTO_FAULT=1
+ENV AUTO_FIRST_S=45
+ENV AUTO_GAP_S=120
+ENV FAULT_HOLD_S=300
 EXPOSE 8080
 CMD ["sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT:-8080}"]

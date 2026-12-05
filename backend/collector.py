@@ -378,17 +378,38 @@ async def poll_once() -> dict | None:
     probe_res: dict | None = None
     metrics_res: dict | None = None
 
-    try:
-        probe_task = asyncio.create_task(victim_client.probe_products())
-        metrics_task = asyncio.create_task(victim_client.metrics())
-        probe_res, metrics_res = await asyncio.gather(probe_task, metrics_task)
-    except Exception as e:
-        probe_res = {"ok": False, "status_code": 0, "items_count": 0, "latency_ms": 5000.0, "error": f"{type(e).__name__}: {e}"}
+    probe_raw, metrics_raw = await asyncio.gather(
+        victim_client.probe_products(),
+        victim_client.metrics(),
+        return_exceptions=True,
+    )
+
+    metrics_err: Exception | None = metrics_raw if isinstance(metrics_raw, Exception) else None
+    metrics_res = None if isinstance(metrics_raw, Exception) else metrics_raw
+    if isinstance(probe_raw, Exception):
+        probe_res = {
+            "ok": False,
+            "status_code": 0,
+            "items_count": 0,
+            "latency_ms": 5000.0,
+            "error": f"{type(probe_raw).__name__}: {probe_raw}",
+        }
+    else:
+        probe_res = probe_raw
 
     if metrics_res is None or not probe_res.get("ok"):
         _consecutive_down += 1
         _consecutive_slow = 0
-        err_msg = str(probe_res.get("error") or f"HTTP {probe_res.get('status_code')} from storefront probe")
+        raw_err = (
+            f"{type(metrics_err).__name__}: {metrics_err}"
+            if metrics_err is not None
+            else str(probe_res.get("error") or f"HTTP {probe_res.get('status_code')} from storefront probe")
+        )
+        err_msg = (
+            "Store unreachable — connection refused"
+            if metrics_err is not None or probe_res.get("status_code") == 0
+            else raw_err
+        )
         db.set_meta("last_error", err_msg)
         down_sample = {
             "mem_pct": float((metrics_res or {}).get("mem_pct") or (100.0 if probe_res.get("status_code") == 503 else 0.0)),
@@ -403,24 +424,27 @@ async def poll_once() -> dict | None:
             "uptime_s": float((metrics_res or {}).get("uptime_s") or 0.0),
         }
         db.add_sample(down_sample)
-        logs = await refresh_logs(force=True)
+        logs = _logs or _read_disk_logs()
         evidence = {
             "consecutive_failures": _consecutive_down,
             "target_url": settings.victim_url,
             "error": err_msg,
+            "raw_error": raw_err,
             "mem_now_pct": down_sample["mem_pct"],
             "latency_ms_now": down_sample["latency_ms"],
             "probe_status_code": probe_res.get("status_code"),
         }
-        _open_correlated_incident(
+        inc = _open_correlated_incident(
             "service_outage",
             "critical",
             evidence,
             probe_res,
             metrics_res,
             logs,
-            f"Storefront probe failed ({err_msg}) — outage detected",
+            err_msg,
         )
+        if inc and not inc.get("root_cause"):
+            db.update_incident(inc["id"], root_cause=err_msg)
         return down_sample
 
     # Healthy HTTP reachability; evaluate latency and statistical drift from observed series

@@ -41,6 +41,10 @@ LOG_PATH = BASE_DIR / "ecommerce.log"
 DEPLOY_PATH = BASE_DIR / "deploy.json"
 ADMIN_TOKEN = os.getenv("VICTIM_ADMIN_TOKEN", "")
 MEM_LIMIT_MB = float(os.getenv("STORE_MEM_LIMIT_MB", "512.0"))
+AUTO_FAULT = os.getenv("AUTO_FAULT", "0") == "1"
+AUTO_FIRST_S = float(os.getenv("AUTO_FIRST_S", "45"))
+AUTO_GAP_S = float(os.getenv("AUTO_GAP_S", "120"))
+FAULT_HOLD_S = float(os.getenv("FAULT_HOLD_S", "300"))
 
 _PROC = psutil.Process(os.getpid())
 _PROC.cpu_percent(interval=None)
@@ -289,15 +293,47 @@ async def _leak_allocator() -> None:
                     )
 
 
+async def _auto_fault_loop() -> None:
+    """Hands-off fault scheduler: cycles crash -> leak -> slow with watchdog clear."""
+    if not AUTO_FAULT:
+        return
+    cycle = ("crash", "leak", "slow")
+    idx = 0
+    await asyncio.sleep(AUTO_FIRST_S)
+    while True:
+        kind = cycle[idx % len(cycle)]
+        idx += 1
+        if not (runtime.crashed or runtime.leak_active or runtime.slow_mode or runtime.stuck_mode):
+            if kind == "crash":
+                runtime.crash_app()
+            elif kind == "leak":
+                runtime.start_leak()
+            else:
+                runtime.start_slow()
+            runtime.log(f"INFO  [Auto-Fault] Scheduled '{kind}' activated (watchdog hold={int(FAULT_HOLD_S)}s)")
+
+        started = time.time()
+        while runtime.crashed or runtime.leak_active or runtime.slow_mode or runtime.stuck_mode:
+            if time.time() - started >= FAULT_HOLD_S:
+                runtime.log(f"WARN  [Auto-Fault Watchdog] Held fault '{kind}' reached {int(FAULT_HOLD_S)}s — clearing state")
+                runtime.reset()
+                break
+            await asyncio.sleep(2.0)
+
+        await asyncio.sleep(AUTO_GAP_S)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    task = asyncio.create_task(_leak_allocator())
+    leak_task = asyncio.create_task(_leak_allocator())
+    auto_task = asyncio.create_task(_auto_fault_loop())
     yield
-    task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    for t in (leak_task, auto_task):
+        t.cancel()
+        try:
+            await t
+        except asyncio.CancelledError:
+            pass
 
 
 _STORE_CORS_RAW = os.getenv(
