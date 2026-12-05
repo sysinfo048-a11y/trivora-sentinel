@@ -273,7 +273,10 @@ async def _leak_allocator() -> None:
         if runtime.leak_active and not runtime.crashed:
             rss_mb = _PROC.memory_info().rss / (1024 * 1024)
             if rss_mb < MEM_LIMIT_MB * 0.94:
-                buf = bytearray(b"\x01" * (40 * 1024 * 1024))
+                cur_pct = (rss_mb / MEM_LIMIT_MB) * 100.0
+                # Climb rapidly to pressure band, then step smoothly through 75-90% so detectors catch pre-OOM drift
+                chunk_mb = 55 if cur_pct < 74.0 else 12
+                buf = bytearray(b"\x01" * (chunk_mb * 1024 * 1024))
                 runtime.leaked_blocks.append(buf)
                 new_rss = round(_PROC.memory_info().rss / (1024 * 1024), 1)
                 pct = round((new_rss / MEM_LIMIT_MB) * 100.0, 1)

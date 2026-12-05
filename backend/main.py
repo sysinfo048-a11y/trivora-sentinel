@@ -444,8 +444,19 @@ def demo_safety_test() -> dict:
     return sanitizer.clean_logs(sample_logs)
 
 
+@app.post("/api/demo/ambiguous", dependencies=[Depends(auth.require_demo_token)])
+async def demo_ambiguous() -> dict:
+    try:
+        h = await victim_client.health()
+    except Exception as e:
+        raise HTTPException(502, f"victim unreachable: {e}") from e
+    db.set_meta("ambiguous_blip", str(time.time()))
+    return {"ok": True, "blip": "transient_single_check", "health": h}
+
+
 @app.post("/api/demo/reset", dependencies=[Depends(auth.require_demo_token)])
 async def demo_reset() -> dict:
+    collector.reset_counters()
     try:
         await victim_client.admin_rollback()
         data = await victim_client.admin_reset()

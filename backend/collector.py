@@ -33,6 +33,13 @@ def cached_logs_age() -> float:
     return round(time.time() - _logs_at, 1) if _logs_at else -1.0
 
 
+def reset_counters() -> None:
+    global _consecutive_down, _consecutive_slow
+    _consecutive_down = 0
+    _consecutive_slow = 0
+    _probe_history.clear()
+
+
 def _read_disk_logs() -> list[str]:
     if not ECOMMERCE_LOG.exists():
         return []
@@ -135,7 +142,7 @@ def _schedule_diagnose(iid: str, incident_type: str, evidence: dict) -> None:
 
 async def diagnose(iid: str, incident_type: str, evidence: dict) -> None:
     """Run evidence-bound RCA in background without stalling poll loop."""
-    logs = await refresh_logs(force=True)
+    logs = _logs if incident_type == "service_outage" and _logs else await refresh_logs(force=True)
     ev_items = db.list_evidence(iid)
     if not ev_items:
         ev_items = _record_incident_evidence(
@@ -260,9 +267,11 @@ def _open_correlated_incident(
             _schedule_diagnose(child["id"], inc_type, child_ev)
             return child
 
-        # Accumulate recurrence evidence & escalate severity on active detected/arming incident
-        db.append_action(existing["id"], {"ts": time.time(), "step": "recurrence", "detail": detail})
-        _record_incident_evidence(existing["id"], probe, metrics, logs, deploy_note=deploy_note)
+        # Accumulate recurrence evidence (capped at 12 action rows to keep ledger concise) & escalate severity
+        cur_actions = existing.get("action_log") or []
+        if len(cur_actions) < 12:
+            db.append_action(existing["id"], {"ts": time.time(), "step": "recurrence", "detail": detail})
+            _record_incident_evidence(existing["id"], probe, metrics, logs, deploy_note=deploy_note)
         updates: dict = {}
         if _SEVERITY_RANK.get(severity, 0) > _SEVERITY_RANK.get(existing.get("severity", "info"), 0):
             updates["severity"] = severity

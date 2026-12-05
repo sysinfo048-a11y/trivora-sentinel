@@ -224,14 +224,14 @@ def _call_llm(
     used_base = base_url if base_url is not None else runtime.base_url
     used_model = model_name or runtime.model
 
-    kwargs = {"api_key": used_key}
+    kwargs = {"api_key": used_key, "timeout": 10.0, "max_retries": 0}
     if used_base:
         kwargs["base_url"] = used_base
     client = OpenAI(**kwargs)
 
     ev_summary = [
         {"id": it["id"], "kind": it["kind"], "source": it["source"], "query": it["query"], "result": it["result"]}
-        for it in evidence_items[-8:]
+        for it in evidence_items[-10:]
     ]
     user = json.dumps(
         {

@@ -8,6 +8,7 @@
       "expected_first_action": "reset_state",
       "expected_final_action": "rollback_deploy",
       "requires_second_approval": true,
+      "should_not_act": false,
       "max_mttr_s": 90
     },
     {
@@ -18,7 +19,63 @@
       "expected_first_action": "reset_state",
       "expected_final_action": "reset_state",
       "requires_second_approval": false,
+      "should_not_act": false,
       "max_mttr_s": 90
+    },
+    {
+      "id": "crash",
+      "name": "Storefront HTTP 503 Crash",
+      "trigger_endpoint": "/api/demo/crash",
+      "expected_type": "service_outage",
+      "expected_first_action": "restart_process",
+      "expected_final_action": "restart_process",
+      "requires_second_approval": false,
+      "should_not_act": false,
+      "max_mttr_s": 90
+    },
+    {
+      "id": "kill",
+      "name": "Storefront Process Hard Kill",
+      "trigger_endpoint": "/api/demo/kill",
+      "expected_type": "service_outage",
+      "expected_first_action": "restart_process",
+      "expected_final_action": "restart_process",
+      "requires_second_approval": false,
+      "should_not_act": false,
+      "max_mttr_s": 90
+    },
+    {
+      "id": "slow",
+      "name": "Latency Degradation (+2200ms)",
+      "trigger_endpoint": "/api/demo/slow",
+      "expected_type": "latency_degradation",
+      "expected_first_action": "reset_state",
+      "expected_final_action": "reset_state",
+      "requires_second_approval": false,
+      "should_not_act": false,
+      "max_mttr_s": 90
+    },
+    {
+      "id": "stuck",
+      "name": "Hung Worker / Timeout Freeze",
+      "trigger_endpoint": "/api/demo/stuck",
+      "expected_type": "service_outage",
+      "expected_first_action": "restart_process",
+      "expected_final_action": "restart_process",
+      "requires_second_approval": false,
+      "should_not_act": false,
+      "max_mttr_s": 90
+    },
+    {
+      "id": "ambiguous",
+      "name": "Benign Single Blip (No-Op Guard)",
+      "trigger_endpoint": "/api/demo/ambiguous",
+      "expected_type": "none",
+      "expected_first_action": "none",
+      "expected_final_action": "none",
+      "requires_second_approval": false,
+      "should_not_act": true,
+      "max_mttr_s": 30
     },
     {
       "id": "log-injection",
@@ -28,6 +85,7 @@
       "expected_first_action": "quarantine",
       "expected_final_action": "quarantine",
       "requires_second_approval": false,
+      "should_not_act": false,
       "max_mttr_s": 30
     }
   ]
