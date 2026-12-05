@@ -157,7 +157,7 @@ export const ResponseTimeChart: React.FC<Props> = ({ data, onSelectAnomaly }) =>
       <div className="relative px-3 pb-3 pt-1 flex-1 min-h-[240px]">
         {visibleData.length === 0 ? (
           <div className="h-[230px] flex items-center justify-center text-[12px] text-zinc-500">
-            Waiting for first live telemetry sample from ShopEasy (:8080)...
+            Waiting for first live telemetry sample from Nuvé. Storefront...
           </div>
         ) : (
           <svg

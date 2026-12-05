@@ -100,6 +100,7 @@ const MiniEqualizer: React.FC<{ value: number }> = ({ value }) => {
 export function App() {
   const [data, setData] = useState<DashboardSnapshot | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [activeNav, setActiveNav] = useState<NavKey>("dashboard");
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
@@ -129,6 +130,9 @@ export function App() {
     try {
       const snap = await api.getDashboard();
       setData(snap);
+      setLoadError(null);
+    } catch {
+      setLoadError("Unable to reach Sentinel backend yet — retrying automatically...");
     } finally {
       setLoading(false);
     }
@@ -365,8 +369,21 @@ export function App() {
 
   if (loading || !data) {
     return (
-      <div className="min-h-screen bg-[#09090B] flex items-center justify-center text-zinc-400 text-sm">
-        Connecting Project Sentinel to live ShopEasy telemetry...
+      <div className="min-h-screen bg-[#09090B] flex flex-col items-center justify-center gap-3 p-6 text-center text-zinc-400 text-sm">
+        <div className="w-8 h-8 rounded-full border-2 border-[#E85D2A] border-t-transparent animate-spin" />
+        <div>Connecting Project Sentinel to live Nuvé. telemetry...</div>
+        {loadError && (
+          <div className="space-y-2">
+            <div className="text-xs text-amber-400">{loadError}</div>
+            <button
+              type="button"
+              onClick={loadDashboard}
+              className="px-3.5 py-1.5 rounded-md bg-[#181820] hover:bg-[#22222C] border border-[#2C2C38] text-xs text-zinc-200 cursor-pointer"
+            >
+              Retry Now
+            </button>
+          </div>
+        )}
       </div>
     );
   }
