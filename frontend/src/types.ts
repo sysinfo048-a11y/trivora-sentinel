@@ -67,6 +67,13 @@ export interface RemediationAction {
   outcome?: string | null;
 }
 
+export interface VerificationCheck {
+  name: string;
+  observed: string;
+  threshold: string;
+  passed: boolean;
+}
+
 export interface VerificationResult {
   verified: boolean;
   checkedAt: string;
@@ -78,6 +85,8 @@ export interface VerificationResult {
   postActionMemory: number;
   summary: string;
   fallbackSuggested?: string | null;
+  checks?: VerificationCheck[];
+  attempts?: number;
 }
 
 export interface Incident {

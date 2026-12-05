@@ -41,6 +41,7 @@ export const IncidentDrawer: React.FC<Props> = ({
 }) => {
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [selectedEvId, setSelectedEvId] = useState<string | null>(null);
 
   if (!incident && !server) return null;
 
@@ -147,7 +148,7 @@ export const IncidentDrawer: React.FC<Props> = ({
             <div className="p-4 rounded-lg bg-[#131318] border border-[#202028] space-y-3">
               <div className="flex items-center gap-2 text-[13px] font-medium text-emerald-400">
                 <ShieldCheck className="w-4 h-4" />
-                <span>FlipMart is healthy and monitored live on :8080</span>
+                <span>Nuvé. is healthy and monitored live</span>
               </div>
               <p className="text-[12px] text-zinc-400 leading-relaxed">
                 No active incident on <code className="text-zinc-200">{server.id}</code>.
@@ -173,13 +174,53 @@ export const IncidentDrawer: React.FC<Props> = ({
                     <Bot className="w-4 h-4" />
                     <span>What Caused This Problem</span>
                   </div>
-                  <span className="text-[10.5px] text-zinc-400 tabular-nums">
-                    AI Confidence
+                  <span className="text-[10.5px] text-zinc-400 tabular-nums flex items-center gap-2">
+                    {incident.replayMode && (
+                      <span className="px-1.5 py-0.5 rounded bg-purple-500/15 border border-purple-500/35 text-purple-300 font-semibold">
+                        REPLAY
+                      </span>
+                    )}
+                    <span>
+                      {(incident.tokensIn ?? 0) > 0 || (incident.tokensOut ?? 0) > 0
+                        ? `${incident.tokensIn ?? 0}+${incident.tokensOut ?? 0} tok · $${(incident.costUsd ?? 0).toFixed(5)}`
+                        : "AI Confidence"}
+                    </span>
                   </span>
                 </div>
                 <p className="text-[12.5px] text-zinc-200 leading-relaxed">
                   {incident.rootCauseSummary}
                 </p>
+                {incident.evidenceItems && incident.evidenceItems.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10.5px] text-zinc-500">Evidence IDs:</span>
+                      {incident.evidenceItems.map((ev) => (
+                        <button
+                          key={ev.id}
+                          type="button"
+                          onClick={() => setSelectedEvId(selectedEvId === ev.id ? null : ev.id)}
+                          className={`px-2 py-0.5 rounded font-mono text-[10.5px] border transition-colors cursor-pointer ${
+                            selectedEvId === ev.id
+                              ? "bg-[#E85D2A]/20 border-[#E85D2A]/50 text-[#F97316]"
+                              : "bg-[#181820] border-[#292935] text-zinc-300 hover:border-zinc-500"
+                          }`}
+                        >
+                          {ev.id} · {ev.kind}
+                        </button>
+                      ))}
+                    </div>
+                    {selectedEvId &&
+                      (() => {
+                        const chosen = incident.evidenceItems?.find((e) => e.id === selectedEvId);
+                        if (!chosen) return null;
+                        return (
+                          <pre className="p-2.5 rounded-md bg-[#09090D] border border-[#23232D] text-[10.5px] text-zinc-300 font-mono overflow-x-auto max-h-40">
+                            {`${chosen.id} (${chosen.source} — ${chosen.query})\n${JSON.stringify(chosen.observed, null, 2)}`}
+                          </pre>
+                        );
+                      })()}
+                  </div>
+                )}
                 {incident.doubleCheckNote && (
                   <div className="p-2.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-[11.5px] text-emerald-300 flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -274,7 +315,7 @@ export const IncidentDrawer: React.FC<Props> = ({
                       </div>
                     ))
                   ) : (
-                    <div className="text-zinc-500">Collecting live logs from ShopEasy...</div>
+                    <div className="text-zinc-500">Collecting live logs from Nuvé....</div>
                   )}
                 </div>
               </div>
@@ -401,10 +442,27 @@ export const IncidentDrawer: React.FC<Props> = ({
                       Website Back Online Check
                     </span>
                     <span className="text-[10.5px] text-zinc-400">
-                      {incident.verification.checkedAt}
+                      Attempt {incident.verification.attempts ?? 1} · {incident.verification.checkedAt}
                     </span>
                   </div>
                   <p className="text-[12px] text-zinc-200">{incident.verification.summary}</p>
+                  {incident.verification.checks && incident.verification.checks.length > 0 && (
+                    <div className="space-y-1 pt-0.5">
+                      {incident.verification.checks.map((chk, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between px-2.5 py-1.5 rounded bg-[#0C0C10] border border-[#1E1E26] text-[11px]"
+                        >
+                          <span className={chk.passed ? "text-emerald-300" : "text-red-300"}>
+                            {chk.passed ? "✓" : "✗"} {chk.name}
+                          </span>
+                          <span className="text-zinc-400 font-mono tabular-nums">
+                            {chk.observed} <span className="text-zinc-600">({chk.threshold})</span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <div className="grid grid-cols-3 gap-2 text-[11px]">
                     <div className="p-2 rounded bg-[#0C0C10] border border-[#1E1E26]">
                       <div className="text-zinc-500">Latency</div>

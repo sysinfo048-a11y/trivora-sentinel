@@ -1,36 +1,55 @@
-# TRIVORA 2026: Project Sentinel
+# Trivora Sentinel
 
-AI-Powered Autonomous Operations & Self-Healing Infrastructure System.
+Live self-healing operations monitor for the **Nuvé.** fashion storefront (`ecommerce-app/`), combining real process telemetry (`psutil`), probe-based outage and latency detection, evidence-bound AI root-cause analysis (Gemini OpenAI-compatible API + deterministic rule fallback), approval-gated remediation (`reset_state`, `restart_process`, `rollback_deploy`), and 3-pass SLO verification.
+
+## 3-Minute Local Quickstart (Windows PowerShell)
+
+```powershell
+# 1. Configure backend environment
+Copy-Item backend\.env.example backend\.env
+# Optional: set OPENAI_API_KEY in backend\.env to enable live Gemini synthesis (otherwise fallback/replay runs)
+
+# 2. Install backend dependencies into backend\.venv
+python -m venv backend\.venv
+backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt -r ecommerce-app\backend\requirements.txt
+
+# 3. Install & build frontends
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend build
+pnpm --dir ecommerce-app\frontend install --frozen-lockfile
+pnpm --dir ecommerce-app\frontend build
+
+# 4. Launch both services (Store :8080 + Sentinel :8000)
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+
+Open:
+- **Sentinel Dashboard & API:** http://127.0.0.1:8000
+- **Nuvé. Storefront:** http://127.0.0.1:8080
 
 ## Architecture Overview
 
-1. **Telemetry & Infrastructure Monitoring (`backend/telemetry.py`)**
-   - Tracks multi-region clusters (`SG`, `US`, `EU`, `JP`) across CPU, memory, disk I/O, network traffic, uptime, and p95 latency.
-   - Maintains rolling operational logs, dependency graphs, and SQLite incident persistence (`sentinel.db`).
-
-2. **Intelligent Anomaly Detection & Multi-Agent AI (`backend/ai_engine.py`)**
-   - Uses `scikit-learn` `IsolationForest` trained on healthy baseline telemetry combined with Z-score statistical drift checks.
-   - Coordinates four specialized autonomous agents:
-     - **Monitor Agent**: Detects abnormal spikes and latency drift.
-     - **RCA Investigator**: Correlates error logs, blast-radius dependencies, and historical Knowledge Base entries (optionally enriched by Google Gemini 2.5 Flash when `GEMINI_API_KEY` is configured).
-     - **Remediation Planner**: Synthesizes safeguarded playbooks tagged `low`, `medium`, or `high` risk.
-     - **Verification Agent**: Compares pre/post-remediation metrics and flags failed recoveries with fallback strategies.
-
-3. **Dark Obsidian Operational Dashboard (`frontend/`)**
-   - Built with React, TypeScript, Tailwind CSS v4, and Lucide icons.
-   - Features interactive multi-region latency graphs, 24h segmented resource telemetry, live incident drawer, Self-Healing Operations Challenge fault injector, and safeguard approval gates.
-
-## Running Locally
-
-### Backend (FastAPI)
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000
+```mermaid
+flowchart LR
+  Store["Nuvé. Storefront (:8080)<br/>FastAPI + React + deploy.json"] -->|"HTTP Probes (/health, /api/products)<br/>psutil RSS/CPU + p95 + /prometheus"| Collector["Sentinel Collector (:8000)<br/>Async Poll + EWMA/Z-score Detector"]
+  Collector --> DB["SQLite Ledger<br/>(samples, incidents, evidence ev-*, audit_events)"]
+  Collector -->|"Tail logs -> Privacy & Injection Shield"| RCA["TRIVORA RCA Engine<br/>(Gemini / Replay / Rule Fallback)"]
+  RCA -->|"Ranked candidates"| Lifecycle["Lifecycle & Approval Gate<br/>(Kill Switch + Risk Policy)"]
+  Lifecycle --> Executor["Safeguarded Executor<br/>(reset_state, restart_process, rollback_deploy)"]
+  Executor --> Store
+  Executor --> Verifier["3x SLO Probe Verifier<br/>(/health 200, /api/products <800ms, mem <75%)"]
 ```
 
-### Frontend (Vite + React)
-```powershell
-cd frontend
-pnpm dev
-```
-Open `http://localhost:5173`.
+## Key Features Implemented
+
+- **Probe-First Outage & Latency Detection:** Measures HTTP reachability and wall-clock `GET /api/products` latency rather than trusting self-reported flags; combines EWMA + robust MAD z-score drift analysis.
+- **Evidence-Bound AI + Validation Gate:** Captures timestamped probe/metrics/deploy/log records (`ev-0001`, `ev-0002`, ...) in SQLite and rejects ungrounded diagnoses (`confidence <= 0.5`).
+- **Multi-Step Recovery & Bad Deploy Trap:** Ranked remediation candidates execute step-by-step: e.g. Attempt 1 (`reset_state`, low risk) fails SLO verification when `deploy.json` injects `slow_ms=2000`, pausing for explicit human approval on Attempt 2 (`rollback_deploy`, medium risk).
+- **Security & Cost Controls:** `X-Demo-Token` auth on mutating endpoints, optional Basic Auth (`SENTINEL_DASH_USER`/`PASS`), `SENTINEL_KILL_SWITCH`, prompt-injection + PII redaction (`sanitizer.py`), SSRF host allowlist on LLM `baseUrl`, chat rate limiting (10 req/min/IP), and per-incident LLM token + USD cost tracking.
+
+## Verification & Evaluation
+
+- Unit/API tests: `backend\.venv\Scripts\python.exe -m pytest -q backend\tests`
+- Scenario eval harness: `backend\.venv\Scripts\python.exe eval\run_eval.py --scenarios bad-deploy,memory-leak,log-injection`
+- Bad-deploy trap verification: `powershell -File demo\trap.ps1`
+- Detailed docs: [`docs/architecture.md`](docs/architecture.md), [`docs/ai.md`](docs/ai.md), [`docs/demo.md`](docs/demo.md), [`docs/third-party.md`](docs/third-party.md)

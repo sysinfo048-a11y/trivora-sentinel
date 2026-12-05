@@ -1,0 +1,10 @@
+:80 {
+	handle /store* {
+		uri strip_prefix /store
+		reverse_proxy store:8080
+	}
+
+	handle {
+		reverse_proxy sentinel:8000
+	}
+}

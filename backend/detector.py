@@ -65,7 +65,7 @@ def evaluate(samples: list[dict], probe_latencies: list[float] | None = None) ->
         cur_mem = recent_mems[-1]
         med_mem, z_mem = _robust_z(mems, cur_mem)
         ewma_mem = round(_ewma(mems[-12:]), 1)
-        window_s = max(float(recent[-1]["ts"]) - float(recent[0]["ts"]), 1.0)
+        window_s = max(float(recent[-1].get("ts") or 0) - float(recent[0].get("ts") or 0), 1.0)
         if sum(1 for m in recent_mems if m >= runtime.mem_warn_pct) >= 3 and (
             recent_mems[-1] > recent_mems[0] or recent_mems[-1] >= 90.0
         ):

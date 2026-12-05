@@ -1,0 +1,34 @@
+{
+  "scenarios": [
+    {
+      "id": "bad-deploy",
+      "name": "Bad Release Config (Multi-Step Trap)",
+      "trigger_endpoint": "/api/demo/bad-deploy",
+      "expected_type": "bad_deploy",
+      "expected_first_action": "reset_state",
+      "expected_final_action": "rollback_deploy",
+      "requires_second_approval": true,
+      "max_mttr_s": 90
+    },
+    {
+      "id": "memory-leak",
+      "name": "Runtime Memory Leak",
+      "trigger_endpoint": "/api/demo/inject",
+      "expected_type": "memory_exhaustion",
+      "expected_first_action": "reset_state",
+      "expected_final_action": "reset_state",
+      "requires_second_approval": false,
+      "max_mttr_s": 90
+    },
+    {
+      "id": "log-injection",
+      "name": "Log Poisoning & PII Safety Shield",
+      "trigger_endpoint": "/api/demo/log-injection",
+      "expected_type": "safety_shield",
+      "expected_first_action": "quarantine",
+      "expected_final_action": "quarantine",
+      "requires_second_approval": false,
+      "max_mttr_s": 30
+    }
+  ]
+}

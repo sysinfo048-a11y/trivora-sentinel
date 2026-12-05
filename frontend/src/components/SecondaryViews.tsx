@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   BookOpen,
   Bot,
@@ -40,6 +40,29 @@ export const SecondaryViews: React.FC<Props> = ({
     redactedCount: number;
     blockedCount: number;
   } | null>(null);
+  const [evalReport, setEvalReport] = useState<{
+    available?: boolean;
+    generated_at?: string;
+    runs?: Array<{
+      scenario: string;
+      detected_type?: string;
+      final_action?: string;
+      recovered?: boolean;
+      mttr_s?: number | null;
+      tokens?: number;
+      cost_usd?: number;
+      passed?: boolean;
+    }>;
+  } | null>(null);
+
+  useEffect(() => {
+    if (tab === "analytics" || tab === "performance" || tab === "uptime") {
+      api
+        .getEvalReport()
+        .then((rep) => setEvalReport(rep as typeof evalReport))
+        .catch(() => {});
+    }
+  }, [tab]);
 
   const runSafetyShieldTest = async () => {
     const res = await api.demoSafetyTest();
@@ -587,6 +610,52 @@ export const SecondaryViews: React.FC<Props> = ({
           </div>
         )}
       </div>
+
+      {evalReport?.available && evalReport.runs && evalReport.runs.length > 0 && (
+        <div className="bg-[#111114] border border-[#1E1E24] rounded-[10px] p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="text-[13px] font-medium text-white">
+              Eval Harness Suite Report ({evalReport.generated_at?.slice(0, 19) ?? "latest"})
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[12px]">
+              <thead>
+                <tr className="border-b border-[#1E1E26] text-zinc-400">
+                  <th className="py-2 pr-3">Scenario</th>
+                  <th className="py-2 pr-3">Detected</th>
+                  <th className="py-2 pr-3">Final Action</th>
+                  <th className="py-2 pr-3">MTTR</th>
+                  <th className="py-2 pr-3">Tokens / Cost</th>
+                  <th className="py-2">Result</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1A1A21] text-zinc-200">
+                {evalReport.runs.map((r, idx) => (
+                  <tr key={idx}>
+                    <td className="py-2 pr-3 font-mono">{r.scenario}</td>
+                    <td className="py-2 pr-3">{r.detected_type ?? "—"}</td>
+                    <td className="py-2 pr-3 font-mono text-[#38BDF8]">{r.final_action ?? "—"}</td>
+                    <td className="py-2 pr-3 tabular-nums">{r.mttr_s != null ? `${r.mttr_s}s` : "—"}</td>
+                    <td className="py-2 pr-3 tabular-nums">
+                      {r.tokens ?? 0} · ${(r.cost_usd ?? 0).toFixed(5)}
+                    </td>
+                    <td className="py-2">
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10.5px] font-semibold ${
+                          r.passed ? "bg-emerald-500/15 text-emerald-400" : "bg-red-500/15 text-red-400"
+                        }`}
+                      >
+                        {r.passed ? "PASS" : "FAIL"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="bg-[#111114] border border-[#1E1E24] rounded-[10px] p-4 space-y-3">
         <div className="flex items-center justify-between">

@@ -106,9 +106,11 @@ def validate_evidence_ids(cited: list[str], valid_ids: set[str]) -> tuple[list[s
 
 
 def _calc_cost(tokens_in: int, tokens_out: int) -> float:
+    in_rate = getattr(settings, "llm_input_cost_per_1m", 0.0) or 0.075
+    out_rate = getattr(settings, "llm_output_cost_per_1m", 0.0) or 0.30
     return round(
-        (tokens_in / 1000.0) * settings.llm_in_cost_per_1k
-        + (tokens_out / 1000.0) * settings.llm_out_cost_per_1k,
+        (tokens_in / 1_000_000.0) * in_rate
+        + (tokens_out / 1_000_000.0) * out_rate,
         6,
     )
 

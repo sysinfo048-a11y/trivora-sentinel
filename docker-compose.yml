@@ -1,0 +1,37 @@
+services:
+  store:
+    build:
+      context: .
+      dockerfile: Dockerfile.store
+    ports:
+      - "8080:8080"
+    volumes:
+      - deploy-config:/app/ecommerce-app/backend/deploy_state
+
+  sentinel:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    depends_on:
+      - store
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./backend/.env
+    environment:
+      - VICTIM_URL=http://store:8080
+      - PUBLIC_STORE_URL=http://localhost:8080
+      - DEMO_MODE=1
+
+  caddy:
+    image: caddy:2-alpine
+    depends_on:
+      - sentinel
+      - store
+    ports:
+      - "80:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+
+volumes:
+  deploy-config:
