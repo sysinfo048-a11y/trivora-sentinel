@@ -4,8 +4,8 @@ import httpx
 
 from config import settings
 
-TIMEOUT = httpx.Timeout(5.0)
-ADMIN_TIMEOUT = httpx.Timeout(10.0)
+TIMEOUT = httpx.Timeout(8.0)
+ADMIN_TIMEOUT = httpx.Timeout(12.0)
 
 
 def _client(timeout: httpx.Timeout = TIMEOUT) -> httpx.AsyncClient:

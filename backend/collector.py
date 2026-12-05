@@ -405,6 +405,9 @@ async def poll_once() -> dict | None:
         _consecutive_down += 1
         _consecutive_slow = 0
         _consecutive_healthy = 0
+        # Ignore a single transient probe timeout while /metrics is still healthy; real 503/504 or refused connection opens immediately
+        if metrics_res is not None and probe_res.get("status_code") not in (503, 504) and _consecutive_down < 2:
+            return dict(metrics_res)
         raw_err = (
             f"{type(metrics_err).__name__}: {metrics_err}"
             if metrics_err is not None

@@ -13,7 +13,7 @@ COPY ecommerce-app/backend/ ./
 COPY judge-control.html /app/judge-control.html
 COPY --from=store-ui-builder /build/dist /app/ecommerce-app/frontend/dist
 
-ENV AUTO_FAULT=1
+ENV AUTO_FAULT=0
 ENV AUTO_FIRST_S=45
 ENV AUTO_GAP_S=120
 ENV FAULT_HOLD_S=300

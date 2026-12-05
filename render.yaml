@@ -11,7 +11,7 @@ services:
       - key: STORE_MEM_LIMIT_MB
         value: "512"
       - key: AUTO_FAULT
-        value: "1"
+        value: "0"
       - key: AUTO_FIRST_S
         value: "45"
       - key: AUTO_GAP_S

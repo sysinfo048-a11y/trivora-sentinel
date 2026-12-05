@@ -393,11 +393,11 @@ async def _leak_allocator() -> None:
 
 
 async def _auto_fault_loop() -> None:
-    """Hands-off fault scheduler: cycles crash -> leak -> slow with watchdog clear."""
-    if not AUTO_FAULT:
-        return
+    """Optional fault scheduler: waits peacefully unless Auto-Fault is enabled."""
     cycle = ("crash", "leak", "slow")
     idx = 0
+    while not runtime.auto_fault_enabled:
+        await asyncio.sleep(2.0)
     await asyncio.sleep(AUTO_FIRST_S)
     while True:
         if not runtime.auto_fault_enabled:
