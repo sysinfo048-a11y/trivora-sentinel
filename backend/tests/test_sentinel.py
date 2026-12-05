@@ -628,3 +628,29 @@ def test_stats_reports_downtime_avoided_and_cost():
     assert out["downtime_avoided_s"] >= settings.manual_mttr_baseline_s - 20.0
     assert out["cost_per_incident_usd"] > 0
 
+
+def test_detector_cpu_saturation_and_judge_control(monkeypatch):
+    import collector  # noqa: E402
+    import main  # noqa: E402
+
+    samples = [{"ts": float(i), "mem_pct": 20.0, "cpu_pct": 12.0 if i < 4 else 93.0, "latency_ms": 25.0} for i in range(7)]
+    out = detector.evaluate(samples)
+    assert out is not None
+    assert out["type"] == "cpu_saturation"
+    assert out["severity"] == "critical"
+    assert out["evidence"]["cpu_pct_now"] == 93.0
+
+    async def _noop_run():
+        await asyncio.sleep(0)
+
+    monkeypatch.setattr(collector, "run", _noop_run)
+    prev_tok = settings.demo_token
+    object.__setattr__(settings, "demo_token", "")
+    try:
+        with TestClient(main.app) as client:
+            r = client.get("/control")
+            assert r.status_code == 200
+            assert "Judge Telemetry" in r.text
+    finally:
+        object.__setattr__(settings, "demo_token", prev_tok)
+

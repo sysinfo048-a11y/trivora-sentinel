@@ -581,6 +581,61 @@ async def demo_reset() -> dict:
     return {"ok": True, "victim": data}
 
 
+class DemoControlRequest(BaseModel):
+    cpu_pct: float | None = Field(default=None, ge=0.0, le=100.0)
+    mem_pct: float | None = Field(default=None, ge=0.0, le=96.0)
+    latency_ms: int | None = Field(default=None, ge=0, le=5000)
+    crashed: bool | None = None
+    stuck: bool | None = None
+    slow: bool | None = None
+    leak: bool | None = None
+    bad_deploy: bool | None = None
+    auto_fault: bool | None = None
+    reset: bool | None = None
+
+
+@app.get("/api/demo/control/state")
+async def demo_control_state() -> dict:
+    try:
+        victim = await victim_client.control_state()
+    except Exception:
+        victim = db.latest_sample() or {}
+    active = db.active_incident()
+    return {
+        "victim": victim,
+        "storeUrl": settings.public_store_url or settings.victim_url,
+        "demoAuthRequired": bool(settings.demo_token),
+        "activeIncident": ui_adapter._incident(active).model_dump() if active else None,
+        "stats": stats(),
+    }
+
+
+@app.post("/api/demo/control", dependencies=[Depends(auth.require_demo_token)])
+async def demo_control(req: DemoControlRequest) -> dict:
+    payload = req.model_dump(exclude_none=True)
+    if req.reset:
+        collector.reset_counters()
+        for inc in db.active_incidents():
+            db.update_incident(inc["id"], status="rejected")
+    try:
+        victim = await victim_client.admin_control(payload)
+    except Exception as e:
+        raise HTTPException(502, f"victim unreachable: {e}") from e
+    return {"ok": True, "victim": victim}
+
+
+@app.get("/control")
+@app.get("/judge-control.html")
+def serve_judge_control():
+    for p in (
+        Path(__file__).resolve().parent.parent / "judge-control.html",
+        Path("/app/judge-control.html"),
+    ):
+        if p.is_file():
+            return FileResponse(p)
+    raise HTTPException(404, "judge-control.html not found")
+
+
 # --------------------------------------------------------------------------- #
 # TRIVORA chat & API key config (rate-limited + policy-gated)
 # --------------------------------------------------------------------------- #

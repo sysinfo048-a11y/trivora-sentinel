@@ -134,6 +134,8 @@ export function App() {
     const detail = err?.response?.data?.detail || err?.message || "Action failed";
     if (status === 401) {
       setShowTokenPrompt(true);
+      setActionError("Operator token (X-Demo-Token) is required on this server before fixing.");
+      window.setTimeout(() => setActionError(null), 7000);
       return;
     }
     setActionError(String(detail));
@@ -895,6 +897,18 @@ export function App() {
                 </span>
               </button>
 
+              <a
+                href="/control"
+                target="_blank"
+                rel="noreferrer"
+                className="h-8 px-3 rounded-[7px] bg-[#161922] hover:bg-[#1E2330] border border-[#2D3648] text-sky-300 text-[12px] font-medium flex items-center gap-1.5 transition-colors"
+                title="Open Judge Telemetry Control Deck (CPU / Memory / Latency / Faults)"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+                <span>Judge Control</span>
+                <ExternalLink className="w-3 h-3 opacity-75" />
+              </a>
+
               <button
                 type="button"
                 onClick={() => setShowSimModal(true)}
@@ -1534,7 +1548,7 @@ export function App() {
 
       {/* Simulate Failure / Crash Target Website Modal */}
       {showSimModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
           <div className="w-full max-w-[460px] rounded-[12px] bg-[#111115] border border-[#24242D] shadow-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-[#1E1E26] flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1657,7 +1671,7 @@ export function App() {
 
       {/* Adaptive AI Model & API Key Modal */}
       {showAiModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
           <div className="w-full max-w-[500px] rounded-[12px] bg-[#111115] border border-[#24242D] shadow-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-[#1E1E26] flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1692,7 +1706,7 @@ export function App() {
 
       {/* Optional Auth Token Gate Modal when server enforces DEMO_TOKEN */}
       {showTokenPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
           <div className="w-full max-w-sm rounded-xl bg-[#111116] border border-[#262630] p-5 space-y-3">
             <div className="text-[14px] font-semibold text-white">Operator Auth Token Required</div>
             <p className="text-[12px] text-zinc-400">
@@ -1729,7 +1743,7 @@ export function App() {
       )}
 
       {actionError && (
-        <div className="fixed bottom-4 left-4 z-50 max-w-md px-4 py-3 rounded-lg bg-red-950/95 border border-red-500/50 text-red-100 text-xs shadow-2xl flex items-center justify-between gap-3">
+        <div className="fixed bottom-4 left-4 z-[90] max-w-md px-4 py-3 rounded-lg bg-red-950/95 border border-red-500/50 text-red-100 text-xs shadow-2xl flex items-center justify-between gap-3">
           <span>{actionError}</span>
           <button
             type="button"

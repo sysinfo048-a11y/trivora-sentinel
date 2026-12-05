@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trivora Sentinel · Judge Telemetry &amp; Fault Simulator</title>
+  <style>
+    :root {
+      --bg: #09090c;
+      --card: #121218;
+      --card-2: #17171f;
+      --border: #252532;
+      --text: #f4f4f5;
+      --muted: #9ca3af;
+      --accent: #e85d2a;
+      --accent-2: #f97316;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --crit: #ef4444;
+      --info: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, rgba(232,93,42,0.12), transparent 38%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 18px 48px;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: #fff;
+      box-shadow: 0 0 24px rgba(232,93,42,0.45);
+    }
+    h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+    .sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .nav-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn, a.btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background .15s, border-color .15s, transform .08s;
+    }
+    .btn:hover { background: #1e1e29; border-color: #3a3a4c; }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent;
+      color: #fff;
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-ok {
+      background: rgba(16,185,129,0.16);
+      border-color: rgba(16,185,129,0.45);
+      color: #6ee7b7;
+    }
+    .btn-warn {
+      background: rgba(245,158,11,0.14);
+      border-color: rgba(245,158,11,0.42);
+      color: #fcd34d;
+    }
+    .btn-crit {
+      background: rgba(239,68,68,0.15);
+      border-color: rgba(239,68,68,0.45);
+      color: #fca5a5;
+    }
+    .conn-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+    }
+    .conn-bar label { font-size: 11.5px; color: var(--muted); }
+    .input {
+      background: #0b0b10;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+    }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .metric-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 15px;
+    }
+    .metric-label { font-size: 11.5px; color: var(--muted); }
+    .metric-val { font-size: 24px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .metric-note { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .panel-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .panel-title h2 { margin: 0; font-size: 14.5px; font-weight: 650; }
+    .slider-row {
+      padding: 12px 13px;
+      border-radius: 10px;
+      background: #0d0d13;
+      border: 1px solid #1f1f2b;
+      margin-bottom: 12px;
+    }
+    .slider-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .slider-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      color: var(--info);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent-2);
+      cursor: pointer;
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .pill {
+      padding: 5px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #171721;
+      color: #d4d4d8;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .pill:hover { border-color: var(--accent-2); color: #fff; }
+    .fault-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 9px;
+    }
+    .log-box {
+      background: #07070a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      color: #a1a1aa;
+      max-height: 170px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+      background: var(--ok);
+    }
+    .dot.warn { background: var(--warn); }
+    .dot.crit { background: var(--crit); }
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: #0d0d13;
+      border: 1px solid #1f1f2b;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <div class="badge">TS</div>
+        <div>
+          <h1>Trivora Sentinel · Judge Telemetry Simulator</h1>
+          <div class="sub">Real-time CPU, Memory, Latency &amp; Outage control deck for live judge demos</div>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <a id="openSentinelLink" href="/" target="_blank" rel="noreferrer" class="btn">Open Sentinel UI</a>
+        <a id="openStoreLink" href="https://nuve-store-sucj.onrender.com" target="_blank" rel="noreferrer" class="btn">Open Live Nuvé Store</a>
+        <button id="btnResetAll" type="button" class="btn btn-ok">Restore Healthy (200 OK)</button>
+      </div>
+    </div>
+
+    <div class="conn-bar">
+      <div>
+        <label for="sentinelUrl">Sentinel Control Server</label><br />
+        <input id="sentinelUrl" class="input" style="width:270px" placeholder="https://trivora-sentinel.onrender.com" />
+      </div>
+      <div>
+        <label for="demoToken">Optional X-Demo-Token (if server auth enabled)</label><br />
+        <input id="demoToken" type="password" class="input" style="width:220px" placeholder="Leave blank if open demo" />
+      </div>
+      <div style="display:flex; gap:6px; align-self:flex-end;">
+        <button id="btnUseSame" type="button" class="btn">This Origin</button>
+        <button id="btnUseRender" type="button" class="btn">Render Cloud</button>
+        <button id="btnUseLocal" type="button" class="btn">Local :8000</button>
+      </div>
+      <div style="margin-left:auto; font-size:12px;">
+        <span id="connDot" class="dot warn"></span>
+        <span id="connText">Connecting...</span>
+      </div>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-label">Live CPU Usage</div>
+        <div id="mCpu" class="metric-val">--%</div>
+        <div id="mCpuNote" class="metric-note">Threshold: 80% warning / 90% critical</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Live Memory Usage</div>
+        <div id="mMem" class="metric-val">--%</div>
+        <div id="mMemNote" class="metric-note">Threshold: 75% warning / 90% critical</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Store Page Latency</div>
+        <div id="mLat" class="metric-val">-- ms</div>
+        <div id="mLatNote" class="metric-note">SLO target &lt; 800 ms</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Storefront State</div>
+        <div id="mState" class="metric-val" style="font-size:18px;">--</div>
+        <div id="mReqErr" class="metric-note">Requests: 0 · Errors: 0</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Sentinel Active Incident</div>
+        <div id="mInc" class="metric-val" style="font-size:15px;">None (Healthy)</div>
+        <div id="mIncAction" class="metric-note">Ready</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Resource Sliders -->
+      <div class="panel">
+        <div class="panel-title">
+          <h2>Resource &amp; Performance Sliders</h2>
+          <span style="font-size:11.5px; color:var(--muted)">Pushes straight to Nuvé /metrics</span>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-top">
+            <span><strong>CPU Usage</strong> (Sustained 3+ polls triggers Sentinel)</span>
+            <span id="cpuLabel" class="slider-num">0%</span>
+          </div>
+          <input id="cpuSlider" type="range" min="0" max="100" step="1" value="0" />
+          <div class="presets">
+            <button type="button" class="pill" data-cpu="0">Baseline (Auto)</button>
+            <button type="button" class="pill" data-cpu="45">Moderate (45%)</button>
+            <button type="button" class="pill" data-cpu="84">Warning (84%)</button>
+            <button type="button" class="pill" data-cpu="96">Critical Spike (96%)</button>
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-top">
+            <span><strong>Memory Pressure</strong> (RSS allocation)</span>
+            <span id="memLabel" class="slider-num">12%</span>
+          </div>
+          <input id="memSlider" type="range" min="12" max="96" step="1" value="12" />
+          <div class="presets">
+            <button type="button" class="pill" data-mem="12">Baseline (12%)</button>
+            <button type="button" class="pill" data-mem="65">Normal Load (65%)</button>
+            <button type="button" class="pill" data-mem="80">Warning (80%)</button>
+            <button type="button" class="pill" data-mem="92">Critical OOM Risk (92%)</button>
+          </div>
+        </div>
+
+        <div class="slider-row" style="margin-bottom:0;">
+          <div class="slider-top">
+            <span><strong>Page Load Delay</strong> (Added HTTP Latency)</span>
+            <span id="latLabel" class="slider-num">0 ms</span>
+          </div>
+          <input id="latSlider" type="range" min="0" max="4000" step="100" value="0" />
+          <div class="presets">
+            <button type="button" class="pill" data-lat="0">Fast (0 ms)</button>
+            <button type="button" class="pill" data-lat="1200">Slow (1.2 s)</button>
+            <button type="button" class="pill" data-lat="2400">Degraded (2.4 s)</button>
+            <button type="button" class="pill" data-lat="3600">Near Timeout (3.6 s)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scenario Presets & Presentation Controls -->
+      <div class="panel">
+        <div class="panel-title">
+          <h2>Outage Scenarios &amp; Judge Controls</h2>
+          <span style="font-size:11.5px; color:var(--muted)">One-click fault triggers</span>
+        </div>
+
+        <div class="fault-grid">
+          <button id="btnLeak" type="button" class="btn btn-warn">Start Gradual Memory Leak</button>
+          <button id="btnSlow" type="button" class="btn btn-warn">Slow Mode (+2.2s)</button>
+          <button id="btnBadDeploy" type="button" class="btn btn-warn">Bad Deploy v1.1-slow</button>
+          <button id="btnStuck" type="button" class="btn btn-crit">504 Freeze / Timeout</button>
+          <button id="btnCrash" type="button" class="btn btn-crit">503 Store Crash</button>
+          <button id="btnFixInc" type="button" class="btn btn-primary" disabled>Fix Active Incident</button>
+        </div>
+
+        <div class="switch-row">
+          <div>
+            <div style="font-size:13px; font-weight:600;">Background Auto-Fault Scheduler</div>
+            <div style="font-size:11.5px; color:var(--muted);">
+              Turn OFF when presenting live to judges so faults happen only when you trigger them.
+            </div>
+          </div>
+          <button id="btnAutoFault" type="button" class="btn">Auto-Fault: --</button>
+        </div>
+
+        <div style="margin-top:14px;">
+          <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">Control Event Log</div>
+          <div id="logBox" class="log-box">Ready. Adjust sliders or trigger scenarios above.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const RENDER_URL = "https://trivora-sentinel.onrender.com";
+    const LOCAL_URL = "http://127.0.0.1:8000";
+
+    const sentinelInput = document.getElementById("sentinelUrl");
+    const tokenInput = document.getElementById("demoToken");
+    const cpuSlider = document.getElementById("cpuSlider");
+    const memSlider = document.getElementById("memSlider");
+    const latSlider = document.getElementById("latSlider");
+    const cpuLabel = document.getElementById("cpuLabel");
+    const memLabel = document.getElementById("memLabel");
+    const latLabel = document.getElementById("latLabel");
+    const logBox = document.getElementById("logBox");
+
+    let currentActiveIncident = null;
+    let currentAutoFault = null;
+    let isDragging = false;
+
+    function initConnection() {
+      const savedUrl = localStorage.getItem("judge_sentinel_url");
+      const savedTok = localStorage.getItem("sentinel_demo_token") || sessionStorage.getItem("sentinel_demo_token") || "";
+      if (savedUrl) {
+        sentinelInput.value = savedUrl;
+      } else if (location.protocol.startsWith("http")) {
+        sentinelInput.value = location.port === "8080" ? LOCAL_URL : location.origin;
+      } else {
+        sentinelInput.value = RENDER_URL;
+      }
+      tokenInput.value = savedTok;
+      syncLinks();
+    }
+
+    function baseUrl() {
+      return sentinelInput.value.trim().replace(/\/+$/, "");
+    }
+
+    function headers() {
+      const h = { "Content-Type": "application/json" };
+      const t = tokenInput.value.trim();
+      if (t) h["X-Demo-Token"] = t;
+      return h;
+    }
+
+    function syncLinks() {
+      const b = baseUrl();
+      document.getElementById("openSentinelLink").href = b || "/";
+    }
+
+    function addLog(msg) {
+      const ts = new Date().toLocaleTimeString();
+      logBox.textContent = `[${ts}] ${msg}\n` + logBox.textContent.slice(0, 2000);
+    }
+
+    async function sendControl(payload, note) {
+      try {
+        const res = await fetch(`${baseUrl()}/api/demo/control`, {
+          method: "POST",
+          headers: headers(),
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const txt = await res.text();
+          addLog(`ERROR (${res.status}): ${txt}`);
+          return;
+        }
+        const data = await res.json();
+        addLog(`${note} -> CPU=${data.victim.cpu_pct}% Mem=${data.victim.mem_pct}% Latency=${data.victim.p95_latency_ms}ms`);
+        await refreshState();
+      } catch (e) {
+        addLog(`Request failed: ${e.message}`);
+      }
+    }
+
+    async function refreshState() {
+      try {
+        const res = await fetch(`${baseUrl()}/api/demo/control/state`, { headers: headers() });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const v = data.victim || {};
+        document.getElementById("connDot").className = "dot";
+        document.getElementById("connText").textContent = "Connected live";
+        if (data.storeUrl) document.getElementById("openStoreLink").href = data.storeUrl;
+
+        const cpu = Number(v.cpu_pct ?? 0).toFixed(1);
+        const mem = Number(v.mem_pct ?? 0).toFixed(1);
+        const lat = Math.round(Number(v.p95_latency_ms ?? v.latency_ms ?? 0));
+        document.getElementById("mCpu").textContent = `${cpu}%`;
+        document.getElementById("mCpu").style.color = cpu >= 90 ? "var(--crit)" : cpu >= 80 ? "var(--warn)" : "var(--ok)";
+        document.getElementById("mMem").textContent = `${mem}%`;
+        document.getElementById("mMem").style.color = mem >= 90 ? "var(--crit)" : mem >= 75 ? "var(--warn)" : "var(--info)";
+        document.getElementById("mLat").textContent = `${lat} ms`;
+        document.getElementById("mLat").style.color = lat >= 1500 ? "var(--crit)" : lat >= 800 ? "var(--warn)" : "var(--ok)";
+
+        const stateLabels = [];
+        if (v.crashed) stateLabels.push("503 Crash");
+        if (v.stuck) stateLabels.push("504 Stuck");
+        if (v.slow) stateLabels.push("Slow");
+        if (v.leak_active) stateLabels.push("Leak");
+        if (Number(v.deploy_slow_ms || 0) > 0) stateLabels.push(`Deploy v${v.deploy_version}`);
+        if (Number(v.cpu_target_pct || 0) >= 80) stateLabels.push("CPU Spike");
+        document.getElementById("mState").textContent = stateLabels.length ? stateLabels.join(" + ") : "Healthy (200 OK)";
+        document.getElementById("mState").style.color = stateLabels.length ? "var(--warn)" : "var(--ok)";
+        document.getElementById("mReqErr").textContent = `Requests: ${v.requests ?? v.request_count ?? 0} · Errors: ${v.errors ?? v.error_count ?? 0}`;
+
+        currentActiveIncident = data.activeIncident || null;
+        const incEl = document.getElementById("mInc");
+        const fixBtn = document.getElementById("btnFixInc");
+        if (currentActiveIncident) {
+          incEl.textContent = `${currentActiveIncident.status}: ${currentActiveIncident.title.split("—")[0].trim()}`;
+          incEl.style.color = currentActiveIncident.severity === "Critical" ? "var(--crit)" : "var(--warn)";
+          document.getElementById("mIncAction").textContent = `ID ${currentActiveIncident.id}`;
+          fixBtn.disabled = !["Awaiting Approval", "Analyzing", "Escalated"].includes(currentActiveIncident.status);
+        } else {
+          incEl.textContent = "None (Healthy)";
+          incEl.style.color = "var(--ok)";
+          document.getElementById("mIncAction").textContent = "No active incident";
+          fixBtn.disabled = true;
+        }
+
+        if (typeof v.auto_fault_enabled === "boolean") {
+          currentAutoFault = v.auto_fault_enabled;
+          const afBtn = document.getElementById("btnAutoFault");
+          afBtn.textContent = `Auto-Fault: ${currentAutoFault ? "ON" : "OFF"}`;
+          afBtn.className = currentAutoFault ? "btn btn-warn" : "btn btn-ok";
+        }
+
+        if (!isDragging) {
+          if (v.cpu_target_pct !== undefined) {
+            cpuSlider.value = Math.round(v.cpu_target_pct);
+            cpuLabel.textContent = `${Math.round(v.cpu_target_pct)}%`;
+          }
+          if (v.manual_mem_pct !== undefined && Number(v.manual_mem_pct) >= 12) {
+            memSlider.value = Math.round(v.manual_mem_pct);
+            memLabel.textContent = `${Math.round(v.manual_mem_pct)}%`;
+          }
+          if (v.manual_latency_ms !== undefined) {
+            latSlider.value = Math.round(v.manual_latency_ms);
+            latLabel.textContent = `${Math.round(v.manual_latency_ms)} ms`;
+          }
+        }
+      } catch (e) {
+        document.getElementById("connDot").className = "dot crit";
+        document.getElementById("connText").textContent = `Offline (${e.message})`;
+      }
+    }
+
+    sentinelInput.addEventListener("change", () => {
+      localStorage.setItem("judge_sentinel_url", baseUrl());
+      syncLinks();
+      refreshState();
+    });
+    tokenInput.addEventListener("input", () => {
+      localStorage.setItem("sentinel_demo_token", tokenInput.value.trim());
+    });
+    document.getElementById("btnUseSame").onclick = () => {
+      sentinelInput.value = location.origin;
+      localStorage.setItem("judge_sentinel_url", baseUrl());
+      syncLinks();
+      refreshState();
+    };
+    document.getElementById("btnUseRender").onclick = () => {
+      sentinelInput.value = RENDER_URL;
+      localStorage.setItem("judge_sentinel_url", baseUrl());
+      syncLinks();
+      refreshState();
+    };
+    document.getElementById("btnUseLocal").onclick = () => {
+      sentinelInput.value = LOCAL_URL;
+      localStorage.setItem("judge_sentinel_url", baseUrl());
+      syncLinks();
+      refreshState();
+    };
+
+    cpuSlider.addEventListener("pointerdown", () => { isDragging = true; });
+    memSlider.addEventListener("pointerdown", () => { isDragging = true; });
+    latSlider.addEventListener("pointerdown", () => { isDragging = true; });
+    cpuSlider.addEventListener("input", () => { cpuLabel.textContent = `${cpuSlider.value}%`; });
+    memSlider.addEventListener("input", () => { memLabel.textContent = `${memSlider.value}%`; });
+    latSlider.addEventListener("input", () => { latLabel.textContent = `${latSlider.value} ms`; });
+
+    cpuSlider.addEventListener("change", () => {
+      isDragging = false;
+      sendControl({ cpu_pct: Number(cpuSlider.value) }, `Set CPU target = ${cpuSlider.value}%`);
+    });
+    memSlider.addEventListener("change", () => {
+      isDragging = false;
+      sendControl({ mem_pct: Number(memSlider.value) }, `Set Memory target = ${memSlider.value}%`);
+    });
+    latSlider.addEventListener("change", () => {
+      isDragging = false;
+      sendControl({ latency_ms: Number(latSlider.value) }, `Set Latency = ${latSlider.value} ms`);
+    });
+
+    document.querySelectorAll("[data-cpu]").forEach((b) => {
+      b.onclick = () => {
+        const val = Number(b.getAttribute("data-cpu"));
+        cpuSlider.value = val;
+        cpuLabel.textContent = `${val}%`;
+        sendControl({ cpu_pct: val }, `Preset CPU = ${val}%`);
+      };
+    });
+    document.querySelectorAll("[data-mem]").forEach((b) => {
+      b.onclick = () => {
+        const val = Number(b.getAttribute("data-mem"));
+        memSlider.value = val;
+        memLabel.textContent = `${val}%`;
+        sendControl({ mem_pct: val }, `Preset Memory = ${val}%`);
+      };
+    });
+    document.querySelectorAll("[data-lat]").forEach((b) => {
+      b.onclick = () => {
+        const val = Number(b.getAttribute("data-lat"));
+        latSlider.value = val;
+        latLabel.textContent = `${val} ms`;
+        sendControl({ latency_ms: val }, `Preset Latency = ${val} ms`);
+      };
+    });
+
+    document.getElementById("btnResetAll").onclick = () => sendControl({ reset: true }, "Restored Store Healthy (Reset All)");
+    document.getElementById("btnLeak").onclick = () => sendControl({ leak: true }, "Started gradual memory leak");
+    document.getElementById("btnSlow").onclick = () => sendControl({ slow: true }, "Activated Slow Mode (+2.2s)");
+    document.getElementById("btnBadDeploy").onclick = () => sendControl({ bad_deploy: true }, "Activated Bad Deploy v1.1-slow");
+    document.getElementById("btnStuck").onclick = () => sendControl({ stuck: true }, "Activated 504 Freeze / Timeout");
+    document.getElementById("btnCrash").onclick = () => sendControl({ crashed: true }, "Activated 503 Crash");
+    document.getElementById("btnAutoFault").onclick = () => {
+      const nextVal = !(currentAutoFault === true);
+      sendControl({ auto_fault: nextVal }, `Auto-Fault Loop -> ${nextVal ? "ON" : "OFF"}`);
+    };
+    document.getElementById("btnFixInc").onclick = async () => {
+      if (!currentActiveIncident) return;
+      const act =
+        (currentActiveIncident.recommendedActions && currentActiveIncident.recommendedActions[0]?.id) ||
+        "reset_state";
+      try {
+        const res = await fetch(`${baseUrl()}/api/incidents/${currentActiveIncident.id}/remediate`, {
+          method: "POST",
+          headers: headers(),
+          body: JSON.stringify({ actionId: act, approvedByHuman: true }),
+        });
+        if (!res.ok) {
+          addLog(`Fix failed (${res.status}): ${await res.text()}`);
+          return;
+        }
+        addLog(`Triggered Fix (${act}) on incident ${currentActiveIncident.id}`);
+        await refreshState();
+      } catch (e) {
+        addLog(`Fix failed: ${e.message}`);
+      }
+    };
+
+    initConnection();
+    refreshState();
+    setInterval(refreshState, 1500);
+  </script>
+</body>
+</html>

@@ -10,6 +10,7 @@ WORKDIR /app/ecommerce-app/backend
 COPY ecommerce-app/backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY ecommerce-app/backend/ ./
+COPY judge-control.html /app/judge-control.html
 COPY --from=store-ui-builder /build/dist /app/ecommerce-app/frontend/dist
 
 ENV AUTO_FAULT=1

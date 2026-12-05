@@ -56,6 +56,7 @@ STATUS_MAP = {
 
 TITLE = {
     "memory_exhaustion": "Website running out of memory — Nuvé. Store",
+    "cpu_saturation": "High CPU saturation — Nuvé. Store",
     "latency_degradation": "Website loading very slowly — Nuvé. Store",
     "service_outage": "Website is Down (Offline) — Nuvé. Store",
     "bad_deploy": "Bad Release Slowdown (v1.1-slow) — Nuvé. Store",

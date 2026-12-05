@@ -406,6 +406,17 @@ def _fallback(incident_type: str, evidence: dict, evidence_items: list[dict] | N
             f"[{ev_ids[1] if len(ev_ids) > 1 else 'metrics'}] Latency spiked to {int(lat)} ms / connection refused.",
             "Customers cannot load products or complete checkout.",
         ]
+    elif incident_type == "cpu_saturation":
+        cpu_now = evidence.get("cpu_pct_now") or evidence.get("observed_value") or 90
+        rc = (
+            f"The Nuvé. storefront server hit critical CPU saturation ({cpu_now}%), risking request queueing and checkout timeouts. "
+            "Resetting worker load restores baseline CPU usage immediately."
+        )
+        ev = [
+            f"[{ev_ids[0] if ev_ids else 'metrics'}] Server CPU usage spiked to {cpu_now}%.",
+            f"[{ev_ids[1] if len(ev_ids) > 1 else 'probe'}] Page probe latency at {int(lat)} ms with {mem}% memory used.",
+            "Clearing CPU worker load returns storefront responsiveness to baseline.",
+        ]
     elif incident_type == "memory_exhaustion":
         rc = (
             f"The Nuvé. website server is running out of memory ({mem}% full), causing pages to slow down ({int(lat)} ms). "

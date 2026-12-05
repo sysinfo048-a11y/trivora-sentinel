@@ -153,6 +153,10 @@ async def approve_incident(iid: str, action_override: str | None = None, actor: 
         raise ValueError(f"cannot approve in status {inc['status']}")
     db.update_incident(iid, status="executing")
     db.append_action(iid, {"ts": time.time(), "step": "approve", "detail": f"approved by {actor} ({action_override or 'plan'})"})
+    for sibling in db.active_incidents():
+        if sibling["id"] != iid and sibling.get("service") == inc.get("service") and sibling["status"] in ("arming", "detected", "diagnosed", "failed"):
+            db.update_incident(sibling["id"], status="executing")
+            db.append_action(sibling["id"], {"ts": time.time(), "step": "approve", "detail": f"Remediation approved alongside {iid}"})
     task = asyncio.create_task(run_incident(iid, action_override=action_override, actor=actor, ip=ip))
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)

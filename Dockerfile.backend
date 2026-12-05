@@ -11,6 +11,7 @@ COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./
 COPY eval/ /app/eval/
+COPY judge-control.html /app/judge-control.html
 COPY --from=ui-builder /build/dist /app/frontend/dist
 
 ENV SENTINEL_HOST=0.0.0.0

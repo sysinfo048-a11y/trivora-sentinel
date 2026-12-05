@@ -33,10 +33,11 @@ export const OutageAlertModal: React.FC<Props> = ({
 }) => {
   const [minimizedForKey, setMinimizedForKey] = useState<string | null>(null);
   const [healing, setHealing] = useState<boolean>(false);
+  const [healError, setHealError] = useState<string | null>(null);
   const [trackedId, setTrackedId] = useState<string | null>(null);
   const [dismissedResolvedId, setDismissedResolvedId] = useState<string | null>(null);
 
-  // Remember the incident being fixed so once it transitions to Resolved, we show Verification + Report in the popup
+  // Remember the incident being fixed so once it transitions through Remediating -> Verifying -> Resolved, we keep showing Verification + Report in the popup
   useEffect(() => {
     if (incident && incident.status !== "Predicted" && incident.status !== "Resolved" && incident.status !== "Rejected") {
       setTrackedId(incident.id);
@@ -46,12 +47,15 @@ export const OutageAlertModal: React.FC<Props> = ({
     }
   }, [incident, dismissedResolvedId]);
 
-  const resolvedTracked =
-    !incident && trackedId && trackedId !== dismissedResolvedId
-      ? incidents.find((i) => i.id === trackedId && i.status === "Resolved") ?? null
+  const trackedIncident =
+    trackedId && trackedId !== dismissedResolvedId
+      ? incidents.find((i) => i.id === trackedId) ?? null
       : null;
 
-  const displayInc = incident ?? resolvedTracked;
+  const displayInc =
+    trackedIncident && (trackedIncident.status === "Remediating" || trackedIncident.status === "Verifying" || trackedIncident.status === "Resolved")
+      ? trackedIncident
+      : incident ?? trackedIncident;
   const serverIssue = server?.status === "Critical" || server?.status === "Warning";
   const severityKey = displayInc?.severity ?? server?.status ?? "Unknown";
   const activeKey = displayInc ? `${displayInc.id}:${displayInc.status}:${severityKey}` : serverIssue ? `live:${severityKey}` : null;
@@ -69,7 +73,8 @@ export const OutageAlertModal: React.FC<Props> = ({
   }, [forceOpenKey]);
 
   const shouldShow =
-    Boolean(resolvedTracked) ||
+    Boolean(trackedIncident && trackedIncident.status === "Resolved") ||
+    Boolean(trackedIncident && (trackedIncident.status === "Remediating" || trackedIncident.status === "Verifying")) ||
     (incident && incident.status !== "Resolved" && incident.status !== "Rejected") ||
     serverIssue;
 
@@ -216,28 +221,35 @@ export const OutageAlertModal: React.FC<Props> = ({
   }
 
   const handleHeal = async () => {
-    if (!incident) return;
-    setTrackedId(incident.id);
+    if (!displayInc) return;
+    setTrackedId(displayInc.id);
     setHealing(true);
+    setHealError(null);
     try {
-      await onHealNow(incident.id);
+      await onHealNow(displayInc.id);
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { detail?: string } }; message?: string })?.response?.data?.detail ||
+        (err as { message?: string })?.message ||
+        "Fix request failed — check operator token or server connection.";
+      setHealError(String(msg));
     } finally {
       setHealing(false);
     }
   };
 
+  const targetInc = displayInc ?? incident;
   const nextRecommended =
-    incident?.recommendedActions.find((a) => a.status === "recommended") ??
-    incident?.recommendedActions[0] ??
+    targetInc?.recommendedActions.find((a) => a.status === "recommended") ??
+    targetInc?.recommendedActions[0] ??
     null;
 
   const canFixNow =
-    incident &&
+    Boolean(targetInc) &&
     !isPredictive &&
-    incident.recommendedActions.length > 0 &&
-    incident.status !== "Remediating" &&
-    incident.status !== "Verifying" &&
-    incident.status !== "Resolved";
+    targetInc?.status !== "Remediating" &&
+    targetInc?.status !== "Verifying" &&
+    targetInc?.status !== "Resolved";
 
   // Pre-Crash Early Warning / Predictive Toast
   if (isWarningOnly) {
@@ -283,6 +295,12 @@ export const OutageAlertModal: React.FC<Props> = ({
           {displayInc?.rootCauseSummary ||
             "Abnormal memory growth detected before outage. AI is analyzing root cause — crash imminent if unmitigated."}
         </p>
+
+        {healError && (
+          <div className="px-3 py-2 rounded-lg bg-red-950/80 border border-red-500/40 text-[11.5px] text-red-200">
+            {healError}
+          </div>
+        )}
 
         <div className="flex items-center justify-between gap-2 pt-1">
           {displayInc ? (
@@ -432,14 +450,20 @@ export const OutageAlertModal: React.FC<Props> = ({
             </div>
           )}
 
+          {healError && (
+            <div className="px-3.5 py-2.5 rounded-lg bg-red-950/85 border border-red-500/50 text-[12px] text-red-200">
+              {healError}
+            </div>
+          )}
+
           {/* Action Bar — Always shows Fix button immediately */}
           <div className="pt-1 flex flex-wrap items-center justify-between gap-3">
-            {incident ? (
+            {targetInc ? (
               <button
                 type="button"
                 onClick={() => {
                   if (activeKey) setMinimizedForKey(activeKey);
-                  onOpenFullDrawer(incident);
+                  onOpenFullDrawer(targetInc);
                 }}
                 className="px-3.5 py-2 rounded-lg bg-[#1A1A22] hover:bg-[#24242F] border border-white/10 text-[12px] font-medium text-zinc-200 flex items-center gap-1.5 cursor-pointer"
               >
@@ -450,7 +474,7 @@ export const OutageAlertModal: React.FC<Props> = ({
               <div />
             )}
 
-            {incident?.status === "Remediating" || incident?.status === "Verifying" ? (
+            {targetInc?.status === "Remediating" || targetInc?.status === "Verifying" ? (
               <div className="px-4 py-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[12.5px] font-semibold flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 animate-spin" />
                 <span>Fixing Website &amp; Checking Speed...</span>

@@ -87,6 +87,29 @@ def evaluate(samples: list[dict], probe_latencies: list[float] | None = None) ->
                 },
             }
 
+    # 2b. Sustained CPU saturation (>= 80% across recent 3 samples)
+    if len(samples) >= 3:
+        cpus = [float(s.get("cpu_pct") or 0) for s in samples[-40:]]
+        recent_cpus = cpus[-3:]
+        if sum(1 for c in recent_cpus if c >= 80.0) >= 3:
+            cur_cpu = recent_cpus[-1]
+            med_cpu, z_cpu = _robust_z(cpus, cur_cpu)
+            ewma_cpu = round(_ewma(cpus[-12:]), 1)
+            return {
+                "type": "cpu_saturation",
+                "severity": "critical" if cur_cpu >= 90.0 else "warning",
+                "evidence": {
+                    "observed_value": round(cur_cpu, 1),
+                    "baseline_median": med_cpu,
+                    "ewma_cpu_pct": ewma_cpu,
+                    "robust_z": z_cpu,
+                    "cpu_pct_now": round(cur_cpu, 1),
+                    "mem_now_pct": round(float(latest.get("mem_pct") or 0), 1),
+                    "latency_ms_now": round(p95_recent, 1),
+                    "reason": f"CPU usage spiked to {round(cur_cpu, 1)}% (baseline {med_cpu}%, z={z_cpu})",
+                },
+            }
+
     # 3. Predictive memory-exhaustion warning: growth trend projected to cross the
     #    hard threshold within 5 minutes while the threshold is not yet met.
     #    Alerts only — no remediation candidate is produced.

@@ -225,6 +225,8 @@ def _open_correlated_incident(
     if exact_matches:
         # Check most recent matching active incident
         existing = exact_matches[0]
+        if any(x["status"] in ("approved", "executing", "recovering") for x in active_list):
+            return existing
         if existing["status"] in ("diagnosed", "recovering"):
             if len(active_list) >= 3:
                 db.add_audit_event(
@@ -525,7 +527,8 @@ async def poll_once() -> dict | None:
     # Reconcile stale open alerts automatically if the target has been genuinely healthy for 3 consecutive polls
     deploy_slow = int(metrics_res.get("deploy_slow_ms") or 0)
     mem_pct_now = float(sample.get("mem_pct") or 0.0)
-    if not anomaly and _consecutive_slow == 0 and deploy_slow == 0 and probe_lat < 800.0 and mem_pct_now < runtime.mem_warn_pct:
+    cpu_pct_now = float(sample.get("cpu_pct") or 0.0)
+    if not anomaly and _consecutive_slow == 0 and deploy_slow == 0 and probe_lat < 800.0 and mem_pct_now < runtime.mem_warn_pct and cpu_pct_now < 80.0:
         _consecutive_healthy += 1
         if _consecutive_healthy >= 3:
             for open_inc in db.list_incidents(20):

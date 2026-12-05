@@ -26,20 +26,23 @@ async def verify(before: dict | None = None, attempts: int = 1) -> dict:
             lat_ok = lat_ms < 800.0
             mem_pct = float(m.get("mem_pct") or 0.0)
             mem_ok = mem_pct < 75.0
+            cpu_pct = float(m.get("cpu_pct") or 0.0)
+            cpu_ok = cpu_pct < 85.0
 
             checks_this_round = [
                 {"name": "/health 200", "observed": str(h.get("status")), "threshold": "ok", "passed": health_ok},
                 {"name": "/api/products 200", "observed": f"{p.get('items_count', 0)} items", "threshold": "> 0 items", "passed": prod_ok},
                 {"name": "Probe latency", "observed": f"{round(lat_ms, 1)} ms", "threshold": "< 800 ms", "passed": lat_ok},
                 {"name": "Process memory", "observed": f"{round(mem_pct, 1)}%", "threshold": "< 75%", "passed": mem_ok},
+                {"name": "Process CPU", "observed": f"{round(cpu_pct, 1)}%", "threshold": "< 85%", "passed": cpu_ok},
             ]
             last_checks = checks_this_round
             last_after = {
                 "mem_pct": mem_pct,
                 "latency_ms": round(lat_ms, 1),
-                "cpu_pct": m.get("cpu_pct"),
+                "cpu_pct": cpu_pct,
             }
-            all_ok = health_ok and prod_ok and lat_ok and mem_ok
+            all_ok = health_ok and prod_ok and lat_ok and mem_ok and cpu_ok
             good_streak = good_streak + 1 if all_ok else 0
             if good_streak >= 3:
                 return {

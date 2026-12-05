@@ -129,6 +129,27 @@ async def admin_log_injection() -> dict:
         return r.json()
 
 
+async def admin_control(payload: dict) -> dict:
+    async with _client(ADMIN_TIMEOUT) as c:
+        r = await c.post(
+            f"{settings.victim_url}/admin/control",
+            json=payload,
+            headers={"X-Admin-Token": settings.victim_admin_token},
+        )
+        r.raise_for_status()
+        return r.json()
+
+
+async def control_state() -> dict:
+    async with _client(TIMEOUT) as c:
+        r = await c.get(
+            f"{settings.victim_url}/admin/control/state",
+            headers={"X-Admin-Token": settings.victim_admin_token},
+        )
+        r.raise_for_status()
+        return r.json()
+
+
 async def probe_products() -> dict:
     """Measure real wall-clock GET /api/products probe (status, item count, latency)."""
     async with _client(TIMEOUT) as c:
