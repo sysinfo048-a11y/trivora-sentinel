@@ -1,6 +1,15 @@
 # Live Demo & Verification Playbook
 
-## 1. Preflight Check
+## 1. Preflight Check & Render Cold-Start Pre-Warm
+Before running a live cloud/Render demo, pre-warm both services so free-tier instances are awake (hit each twice):
+```powershell
+curl https://nuve-store.onrender.com/api/products
+curl https://nuve-store.onrender.com/api/products
+curl https://trivora-sentinel.onrender.com/api/health
+curl https://trivora-sentinel.onrender.com/api/health
+```
+
+Local preflight check:
 ```powershell
 powershell -ExecutionPolicy Bypass -File demo\preflight.ps1
 ```
@@ -22,5 +31,13 @@ powershell -ExecutionPolicy Bypass -File demo\trap.ps1
 
 ## 3. Additional Verification Commands
 - Unit & API security tests: `backend\.venv\Scripts\python.exe -m pytest -q backend\tests`
-- Full evaluation suite: `backend\.venv\Scripts\python.exe eval\run_eval.py --scenarios bad-deploy,memory-leak,log-injection`
+- Full evaluation suite: `backend\.venv\Scripts\python.exe eval\run_eval.py` (8 scenarios)
 - Export signed incident post-mortem: `GET /api/incidents/{id}/postmortem`
+
+## 4. Cloud Demo Pre-Warm
+Before presenting the Render deployment, hit each service twice to dodge free-tier cold starts:
+```powershell
+Invoke-WebRequest https://<sentinel>.onrender.com/api/health -UseBasicParsing
+Invoke-WebRequest https://<store>.onrender.com/api/products -UseBasicParsing
+```
+Repeat both once more, then open the dashboard. A cold start can add 30–60 s to first paint.

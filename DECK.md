@@ -1,49 +1,37 @@
-# Trivora Sentinel — Hackathon Deck Outline (8 Slides)
+# Trivora Sentinel — Hackathon Deck (8 Slides)
 
 ## Slide 1 — Problem: Outages Aren't Single-Click Fixes
-- Real web stores fail in layered ways: memory leaks, bad deploys, hung workers, hard process crashes.
-- Toy demos fake health booleans and blindly run `restart`, masking config/deploy bugs until users churn again.
-- Operators need an agent that measures, explains, asks, fixes, and *proves* the fix — not a dashboard that blinks red.
+- Online stores fail in layered ways: memory leaks, bad config deploys, hung workers, hard process crashes, and log poisoning.
+- Shallow auto-restart tools mask config regressions (`deploy.json`), cite unverified guesses, and execute unapproved production changes without verifying recovery.
 
-## Slide 2 — Solution: Trivora Sentinel (Live Demo First)
-- Live control plane watching the **Nuvé.** e-commerce storefront (`:8080`) — real product API, real orders, real auth.
-- Probe-first HTTP measurement + real `psutil` OS telemetry + SQLite evidence ledger (`ev-0001`, ...).
-- Plain-English **TRIVORA** assistant: "is the site healthy?", "why did it slow down?", "fix it".
-- Closed loop: detect → diagnose → approve → execute → verify → record.
+## Slide 2 — Live Demo: Nuvé Marketplace + Trivora Sentinel Control Plane
+- Live e-commerce storefront (`:8080`, `https://nuve-storefront-live.vercel.app`) paired with the Trivora Sentinel control plane (`:8000`, `https://trivora-sentinel-live.vercel.app`).
+- Real OS telemetry (`psutil` RSS, CPU%, disk, request latency p95) alongside full catalog, cart/checkout, customer accounts, and 6-stage order tracking.
 
-## Slide 3 — Architecture & Data Flow
-- `collector.py` polls the store every 1.5 s: `/api/products`, `/metrics`, `/health`, log tail.
-- `detector.py` — explainable EWMA + robust MAD z-score over observed series; never reads victim fault flags.
-- `rca.py` — evidence-bound LLM diagnosis against numbered evidence IDs; `lifecycle.py` runs ranked candidates.
-- `executor.py` — allowlisted actions only (`reset_state`, `restart_service`, `restart_process`, `rollback_deploy`); `verifier.py` requires 3 consecutive SLO passes.
-- SQLite ledger (`db.py`) stores every sample, incident, evidence row, action, and audit event.
+## Slide 3 — Architecture: Two-Service Control Plane & SQLite Ledger
+- Storefront backend exposes `/api/products`, `/health`, `/metrics`, `/prometheus`, and token-authenticated redacted `/logs`.
+- Sentinel polls `/api/products` and `/metrics` every `1.5s`, persists samples, incidents, numbered evidence (`ev-*`), and immutable `audit_events` in SQLite, and drives Adaption Labs (`gemma-4-31b-it` primary) with automatic Gemini (`gemini-3.5-flash-lite`) failover.
 
-## Slide 4 — The Guarded Multi-Step Loop (Live Trap)
-- Every diagnosis cites numbered `ev-*` records; ungrounded claims are capped at confidence `<= 0.5`.
-- Ranked remediation candidates: low-risk step first; a failed 3x SLO verification escalates to human approval.
-- `deploy.json` trap: release adds 2000 ms to `/api/products`; Attempt 1 (`reset_state`) fails verification, escalates to approval for `rollback_deploy`, then 3 consecutive passes close the incident.
-- Multi-fault correlation accumulates recurrence evidence, escalates severity, and opens linked child incidents.
+## Slide 4 — The Closed Self-Healing Loop (Detect → Diagnose → Approve → Execute → Verify)
+- Statistical detection combines EWMA, robust MAD z-scores, sustained 2-poll latency breaches, and a 5-minute predictive memory trend early warning (`status="predicted"`, no premature action).
+- Remediation execution (`executor.py`) enforces action/service allowlists, 120s restart cooldowns, `SENTINEL_KILL_SWITCH`, risk-gated human approval, and two-step single-use HMAC confirmation tokens in chat.
+- Verification (`verifier.py`) requires 3 consecutive passing checks (`/health 200`, `/api/products > 0 items & < 800 ms`, memory `< 75%`).
 
-## Slide 5 — Evidence Binding & Deterministic Fallbacks
-- The model may only cite evidence IDs that exist; invented IDs are rejected and confidence is clipped.
-- A second critique pass checks the diagnosis before it reaches the operator.
-- Replay and rule-based fallbacks keep the loop working with zero LLM availability (`REPLAY_MODE=1`, `rule_fallback`).
-- Predictive signal: positive memory trend projected to cross the warn line within 5 minutes raises an advisory incident with no automatic action.
+## Slide 5 — Evidence Binding & Prompt-Injection Defense
+- Every diagnosis references stored SQLite `ev-*` evidence records (`probe`, `metrics`, `deploy`, `logs`).
+- Citations are checked by `validate_evidence_ids()`: uncited or invented claims are flagged `unsupported` and capped at `<= 0.5` confidence, followed by an adversarial critique pass.
+- Both store `/logs` and Sentinel `sanitizer.py` redact emails, `sk-*` keys, `Bearer` tokens, and 13–19 digit card numbers, and quarantine prompt-injection strings before reaching any LLM.
 
-## Slide 6 — Safety, Control Plane & Responsible Data
-- `X-Demo-Token` auth + optional Basic Auth; global `SENTINEL_KILL_SWITCH` halts every action and writes an audit row.
-- Chat remediation is two-step: an HMAC-signed, single-use `confirmToken` (120 s) is required — one JSON field cannot execute.
-- Prompt-injection quarantine + customer PII redaction before every LLM call (`sanitizer.py`); store `/logs` is token-gated and redacted.
-- Action allowlist, per-incident token/USD metering, and chat rate limiting (10/min/IP).
+## Slide 6 — Safeguards, Kill Switch & The Failed-Fix Trap
+- Live Trap (`demo/trap.ps1`): Deploying `slow_ms=2000` (`deploy.json`) degrades `/api/products` while `/health` still returns 200.
+- Attempt 1 (`reset_state`, low risk) runs first and **fails** 3x SLO probe verification because latency stays above `800 ms`.
+- Lifecycle automatically escalates and pauses at **Awaiting Approval** for Attempt 2 (`rollback_deploy`, medium risk); after operator approval, `deploy.json` reverts to `v1.0` and all 3 probes pass.
 
-## Slide 7 — Measured Evaluation (8 Scenarios)
-- Reproducible harness: `eval/run_eval.py` over bad-deploy, memory-leak, crash, kill, slow, stuck, ambiguous, log-injection.
-- Latest report: **8/8 passed**, detection rate **100%**, RCA top-1 **100%**, recovery rate **100%**, median MTTR **9 s**, mean cost per incident **~$0.0002**.
-- Ambiguous scenario asserts **no action** is taken — precision is measured, not assumed.
-- `pytest backend/tests` covers detector, sanitizer, RCA validation, executor policy, lifecycle escalation, verifier streak, multi-fault correlation, two-step chat, and stats.
+## Slide 7 — Measured Evaluation Numbers & Impact
+- Automated 8-scenario evaluation suite (`eval/run_eval.py`): **8/8 PASS** (`bad-deploy`, `memory-leak`, `crash`, `kill`, `slow`, `stuck`, `ambiguous` no-op guard, `log-injection` shield).
+- **100.0%** detection rate, **100.0%** RCA top-1 accuracy, **100.0%** recovery rate, **9.0s** median MTTR, and **$0.000204** mean LLM cost per incident.
+- Impact baseline (`MANUAL_MTTR_BASELINE_S=1800s` assumption) surfaced on `/api/stats` and the KPI strip as total downtime avoided and cost/incident.
 
-## Slide 8 — Limitations & What's Next
-- One monitored service today; dependency-graph blast-radius mapping is the next extension.
-- Multi-fault correlation covers same-service recurrence and linked children, not cross-service propagation.
-- Cloud path is a single Render deployment with generated secrets; free-tier cold starts need a keepalive.
-- Next: cross-service dependency mapping, predictive capacity planning, and an on-call escalation policy.
+## Slide 8 — Honest Limitations & Next Steps
+- **Current scope**: Monitors a single storefront service (`nuve-store-01`) with a closed catalog of 4 remediation actions (`reset_state`, `restart_service`, `restart_process`, `rollback_deploy`).
+- **Cold starts & scale**: Render free-tier services sleep when idle (pre-warm before live demos); production scale requires multi-service trace context, distributed locking, and Kubernetes/ECS native executors.
