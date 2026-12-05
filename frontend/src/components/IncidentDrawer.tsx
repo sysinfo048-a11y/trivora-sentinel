@@ -152,7 +152,7 @@ export const IncidentDrawer: React.FC<Props> = ({
               </div>
               <p className="text-[12px] text-zinc-400 leading-relaxed">
                 No active incident on <code className="text-zinc-200">{server.id}</code>.
-                Use Simulate Failure on the dashboard (or terminate the :8080 process) to watch Project Sentinel detect, diagnose, heal, and verify recovery.
+                Use Fault Controls on the dashboard to verify live detection, AI root-cause analysis, remediation, and SLO recovery.
               </p>
               <button
                 type="button"

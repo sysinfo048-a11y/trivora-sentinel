@@ -622,6 +622,8 @@ def _settings() -> SystemSettings:
         requireApprovalForHighRisk=runtime.require_approval,
         anomalySensitivity=runtime.sensitivity,  # type: ignore[arg-type]
         aiProvider=f"{runtime.model} via API Key" if runtime.api_key else "TRIVORA Local Ops Engine (API Key Ready)",
+        aiModel=runtime.model,
+        aiBaseUrl=runtime.base_url,
         geminiConfigured=bool(runtime.api_key),
     )
 

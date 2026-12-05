@@ -323,18 +323,21 @@ runtime = StoreRuntime()
 async def _leak_allocator() -> None:
     while True:
         await asyncio.sleep(1.0)
-        if runtime.leak_active:
+        if runtime.leak_active and not runtime.crashed:
             rss_mb = _PROC.memory_info().rss / (1024 * 1024)
             if rss_mb < MEM_LIMIT_MB * 0.94:
-                # Real physical memory allocation (24 MB chunk)
-                buf = bytearray(24 * 1024 * 1024)
-                buf[0] = 1
-                buf[-1] = 1
+                # Commit real physical pages (40 MB chunk) so RSS climbs cleanly past 72% -> 90% in ~8-10s on Windows & Linux
+                buf = bytearray(b"\x01" * (40 * 1024 * 1024))
                 runtime.leaked_blocks.append(buf)
                 new_rss = round(_PROC.memory_info().rss / (1024 * 1024), 1)
                 pct = round((new_rss / MEM_LIMIT_MB) * 100.0, 1)
-                if pct >= 75.0:
-                    runtime.log(f"WARN  Process RSS climbed to {new_rss} MB ({pct}% of {MEM_LIMIT_MB} MB cap)")
+                if pct >= 72.0:
+                    runtime.log(f"WARN  Pre-crash memory pressure: RSS climbed to {new_rss} MB ({pct}% of {MEM_LIMIT_MB} MB cap)")
+                if pct >= 90.0:
+                    runtime.crashed = True
+                    runtime.log(
+                        f"CRITICAL Out of Memory (OOM) at {new_rss} MB ({pct}%) — Nuvé. storefront crashed with 503 Service Unavailable"
+                    )
 
 
 @asynccontextmanager
@@ -462,7 +465,22 @@ async def get_products(q: str = Query(default=""), category: str = Query(default
             or needle in p["category"].lower()
         ]
     served_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-    return {"ok": True, "served_in_ms": served_ms, "items": items}
+    rss_mb = round(_PROC.memory_info().rss / (1024 * 1024), 1)
+    mem_pct = round(min(99.5, (rss_mb / MEM_LIMIT_MB) * 100.0), 1)
+    degraded = bool(runtime.leak_active or runtime.slow_mode or deploy_slow_ms > 0 or mem_pct >= 72.0)
+    warning_msg = None
+    if runtime.leak_active or mem_pct >= 72.0:
+        warning_msg = f"High server memory pressure ({mem_pct}%) — crash risk imminent"
+    elif runtime.slow_mode or deploy_slow_ms > 0:
+        warning_msg = f"High response latency detected ({int(served_ms)} ms)"
+    return {
+        "ok": True,
+        "served_in_ms": served_ms,
+        "mem_pct": mem_pct,
+        "degraded": degraded,
+        "warning": warning_msg,
+        "items": items,
+    }
 
 
 @app.post("/api/checkout")

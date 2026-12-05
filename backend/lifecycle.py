@@ -132,6 +132,13 @@ async def run_incident(iid: str, action_override: str | None = None, actor: str 
         )
         if v["recovered"]:
             db.update_incident(iid, status="recovered", verification=v)
+            for sibling in db.active_incidents():
+                if sibling["id"] != iid and sibling.get("service") == inc.get("service"):
+                    db.update_incident(sibling["id"], status="recovered", resolved_at=time.time())
+                    db.append_action(
+                        sibling["id"],
+                        {"ts": time.time(), "step": "verify", "ok": True, "detail": f"Resolved alongside {iid}"},
+                    )
             return
         db.update_incident(iid, verification=v)
 

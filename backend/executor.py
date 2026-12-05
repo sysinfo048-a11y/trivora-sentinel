@@ -119,6 +119,26 @@ async def execute(action: str, target: str = "", actor: str = "sentinel", ip: st
                 action = "restart_process"
 
         if action == "restart_process":
+            host = (urlparse(settings.victim_url).hostname or "").lower()
+            is_local = host in ("127.0.0.1", "localhost", "::1", "")
+            if not is_local:
+                # Remote/cloud container: use HTTP admin reset on the remote service
+                data = await victim_client.admin_reset()
+                db.add_audit_event(
+                    actor=actor,
+                    ip=ip,
+                    action="restart_process",
+                    target=svc,
+                    decision="executed",
+                    reason=f"Remote host ({host}) restored via HTTP runtime reset",
+                    after_state=data,
+                )
+                return {
+                    "ok": True,
+                    "log": [f"Restored remote store ({host}) -> healthy (mem {data.get('mem_pct')}%)"],
+                    "duration_s": round(time.time() - t0, 2),
+                }
+
             now = time.time()
             if now - _LAST_RESTART_PROCESS_TS < RESTART_COOLDOWN_S and _LAST_RESTART_PROCESS_TS > 0:
                 # Allow if target is currently completely unreachable

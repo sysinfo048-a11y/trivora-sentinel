@@ -15,6 +15,7 @@ import {
   Zap,
 } from "lucide-react";
 import { api } from "../api";
+import { AiEnginePanel } from "./AiEnginePanel";
 import type { DashboardSnapshot, Incident, ScenarioType, SystemSettings } from "../types";
 
 interface Props {
@@ -24,6 +25,7 @@ interface Props {
   onInspectServer: (serverId: string) => void;
   onSimulate: (scenario: ScenarioType) => Promise<void>;
   onUpdateSettings: (patch: Partial<SystemSettings>) => Promise<void>;
+  onRefreshDashboard: () => Promise<void>;
 }
 
 export const SecondaryViews: React.FC<Props> = ({
@@ -33,6 +35,7 @@ export const SecondaryViews: React.FC<Props> = ({
   onInspectServer,
   onSimulate,
   onUpdateSettings,
+  onRefreshDashboard,
 }) => {
   const [logFilter, setLogFilter] = useState<string>("ALL");
   const [safetyResult, setSafetyResult] = useState<{
@@ -200,7 +203,7 @@ export const SecondaryViews: React.FC<Props> = ({
               className="px-2.5 py-1.5 rounded-md bg-[#24120D] hover:bg-[#321811] border border-[#5B2516] text-[#F97316] text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer"
             >
               <Zap className="w-3 h-3" />
-              <span>Inject Memory Leak (ShopEasy)</span>
+              <span>Trigger Memory Exhaustion (Nuvé.)</span>
             </button>
           </div>
         </div>
@@ -451,12 +454,28 @@ export const SecondaryViews: React.FC<Props> = ({
   }
 
   if (tab === "settings") {
+    const activeInc = data.incidents.find(
+      (i) => i.status !== "Resolved" && i.status !== "Rejected"
+    );
     return (
-      <div className="bg-[#111114] border border-[#1E1E24] rounded-[10px] p-5 max-w-2xl space-y-4">
-        <div className="flex items-center gap-2 text-[14px] font-semibold text-white">
-          <Sparkles className="w-4 h-4 text-[#E85D2A]" />
-          <span>Autonomous Operations & Safeguard Policies</span>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="bg-[#111114] border border-[#1E1E24] rounded-[10px] p-5 space-y-4">
+          <div className="flex items-center gap-2 text-[14px] font-semibold text-white">
+            <Cpu className="w-4 h-4 text-[#E85D2A]" />
+            <span>Adaptive AI Model &amp; API Key Configuration</span>
+          </div>
+          <AiEnginePanel
+            settings={data.settings}
+            activeIncidentId={activeInc?.id ?? null}
+            onUpdated={onRefreshDashboard}
+          />
         </div>
+
+        <div className="bg-[#111114] border border-[#1E1E24] rounded-[10px] p-5 space-y-4">
+          <div className="flex items-center gap-2 text-[14px] font-semibold text-white">
+            <Sparkles className="w-4 h-4 text-[#E85D2A]" />
+            <span>Autonomous Operations &amp; Safeguard Policies</span>
+          </div>
 
         <div className="space-y-3">
           <label className="flex items-center justify-between p-3.5 rounded-lg bg-[#0D0D10] border border-[#1F1F27] cursor-pointer">
@@ -511,6 +530,7 @@ export const SecondaryViews: React.FC<Props> = ({
             </select>
           </div>
         </div>
+      </div>
       </div>
     );
   }
@@ -573,16 +593,16 @@ export const SecondaryViews: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Interactive Privacy & Prompt-Injection Safety Shield Demo */}
+      {/* Interactive Privacy & Prompt-Injection Safety Shield Verification */}
       <div className="bg-[#111114] border border-[#1E1E24] rounded-[10px] p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2 text-[13.5px] font-semibold text-white">
               <ShieldCheck className="w-4 h-4 text-[#E85D2A]" />
-              <span>AI Safety &amp; Privacy Shield (Live Test)</span>
+              <span>AI Safety &amp; Privacy Shield (Live Verification)</span>
             </div>
             <p className="text-[12px] text-zinc-400 mt-0.5">
-              Automatically hides customer emails, card numbers, and API keys, and blocks fake commands hidden inside logs before sending data to Gemini AI.
+              Automatically redacts customer emails, card numbers, and API keys, and blocks prompt injections hidden inside logs before sending data to the LLM.
             </p>
           </div>
           <button
@@ -590,7 +610,7 @@ export const SecondaryViews: React.FC<Props> = ({
             onClick={runSafetyShieldTest}
             className="px-3.5 py-1.5 rounded-lg bg-[#24120D] hover:bg-[#321811] border border-[#5B2516] text-[#F97316] text-[12px] font-medium cursor-pointer"
           >
-            Test Safety Shield Now
+            Run Shield Verification
           </button>
         </div>
 

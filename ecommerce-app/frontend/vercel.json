@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://lindsay-reduces-missouri-casting.trycloudflare.com/api/$1"
+    },
+    {
+      "source": "/health",
+      "destination": "https://lindsay-reduces-missouri-casting.trycloudflare.com/health"
+    },
+    {
+      "source": "/((?!assets/|images/|api/|health).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

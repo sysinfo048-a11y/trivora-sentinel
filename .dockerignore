@@ -1,0 +1,14 @@
+**/.venv
+**/venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/dist
+.git
+.env
+backend/.env
+*.db
+*.db-wal
+*.db-shm
+*.log
+demo/tunnel_logs

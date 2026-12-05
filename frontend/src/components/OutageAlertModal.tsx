@@ -25,21 +25,22 @@ export const OutageAlertModal: React.FC<Props> = ({
   onHealNow,
   onOpenFullDrawer,
 }) => {
-  const [minimizedForId, setMinimizedForId] = useState<string | null>(null);
+  const [minimizedForKey, setMinimizedForKey] = useState<string | null>(null);
   const [healing, setHealing] = useState<boolean>(false);
 
   const serverIssue = server?.status === "Critical" || server?.status === "Warning";
-  const activeKey = incident?.id ?? (serverIssue ? "live-outage" : null);
+  const severityKey = incident?.severity ?? server?.status ?? "Unknown";
+  const activeKey = incident ? `${incident.id}:${severityKey}` : serverIssue ? `live:${severityKey}` : null;
 
   useEffect(() => {
     if (!activeKey) {
-      setMinimizedForId(null);
+      setMinimizedForKey(null);
     }
   }, [activeKey]);
 
   useEffect(() => {
     if (forceOpenKey > 0) {
-      setMinimizedForId(null);
+      setMinimizedForKey(null);
     }
   }, [forceOpenKey]);
 
@@ -47,9 +48,33 @@ export const OutageAlertModal: React.FC<Props> = ({
     (incident && incident.status !== "Resolved" && incident.status !== "Rejected") ||
     serverIssue;
 
-  if (!shouldShow || (activeKey && minimizedForId === activeKey)) return null;
+  const isWarningOnly =
+    server?.status !== "Critical" &&
+    incident?.severity !== "Critical" &&
+    incident?.scenario !== "service_outage";
 
-  const isWarningOnly = server?.status === "Warning" && incident?.severity !== "Critical";
+  // Audible chime when transitioning to Warning or Critical so 2-laptop demo catches attention
+  useEffect(() => {
+    if (!shouldShow || !activeKey) return;
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = isWarningOnly ? "sine" : "triangle";
+      osc.frequency.value = isWarningOnly ? 660 : 880;
+      gain.gain.value = 0.06;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + (isWarningOnly ? 0.14 : 0.25));
+    } catch {
+      // Ignore autoplay blocks
+    }
+  }, [activeKey, isWarningOnly, shouldShow]);
+
+  if (!shouldShow || (activeKey && minimizedForKey === activeKey)) return null;
 
   const handleHeal = async () => {
     if (!incident) return;
@@ -63,14 +88,87 @@ export const OutageAlertModal: React.FC<Props> = ({
 
   const canFixNow =
     incident &&
-    (incident.status === "Analyzing" ||
-      incident.status === "Awaiting Approval" ||
-      incident.status === "Active");
+    incident.status !== "Remediating" &&
+    incident.status !== "Verifying" &&
+    incident.status !== "Resolved";
+
+  // Pre-Crash Early Warning Notification (non-blocking mobile-safe toast before crash)
+  if (isWarningOnly) {
+    return (
+      <div className="fixed top-3 inset-x-3 sm:inset-x-auto sm:top-5 sm:right-5 z-50 sm:w-[420px] rounded-2xl bg-[#18130D]/95 backdrop-blur-md border-2 border-amber-500/80 shadow-[0_0_50px_rgba(245,158,11,0.35)] p-4 space-y-3 animate-in fade-in slide-in-from-top-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-300 flex items-center justify-center animate-pulse shrink-0">
+              <AlertOctagon className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-[11px] font-bold tracking-wider uppercase text-amber-300">
+                PRE-CRASH WARNING NOTIFICATION
+              </div>
+              <div className="text-[14px] font-semibold text-white">
+                {incident?.title || "Nuvé. Store Degrading — Crash Risk"}
+              </div>
+            </div>
+          </div>
+          {activeKey && (
+            <button
+              type="button"
+              onClick={() => setMinimizedForKey(activeKey)}
+              className="px-2 py-1 rounded bg-[#241B12] hover:bg-[#312417] border border-white/10 text-[11px] text-zinc-300 cursor-pointer"
+            >
+              Hide
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 text-[12px]">
+          <div className="px-3 py-2 rounded-lg bg-[#120E09] border border-amber-500/20">
+            <span className="text-zinc-400">Memory: </span>
+            <strong className="text-amber-300 tabular-nums">{server?.memory ?? 78}%</strong>
+          </div>
+          <div className="px-3 py-2 rounded-lg bg-[#120E09] border border-amber-500/20">
+            <span className="text-zinc-400">Load Time: </span>
+            <strong className="text-amber-200 tabular-nums">{server?.responseMs ?? 120} ms</strong>
+          </div>
+        </div>
+
+        <p className="text-[12.5px] text-zinc-200 leading-snug">
+          {incident?.rootCauseSummary ||
+            "Abnormal memory growth detected before outage. AI is analyzing root cause — crash imminent if unmitigated."}
+        </p>
+
+        <div className="flex items-center justify-between gap-2 pt-1">
+          {incident ? (
+            <button
+              type="button"
+              onClick={() => onOpenFullDrawer(incident)}
+              className="px-3 py-1.5 rounded-lg bg-[#241D15] hover:bg-[#31271C] border border-white/10 text-[12px] text-zinc-200 cursor-pointer"
+            >
+              AI Details
+            </button>
+          ) : (
+            <div />
+          )}
+          {canFixNow && (
+            <button
+              type="button"
+              disabled={healing}
+              onClick={handleHeal}
+              className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-[12px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Play className="w-3.5 h-3.5 fill-black" />
+              <span>{healing ? "Fixing..." : "Fix Before Crash"}</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4">
       <div
-        className={`w-full max-w-[620px] rounded-[16px] bg-[#110E10] border-2 shadow-2xl overflow-hidden ${
+        className={`w-full max-w-[620px] max-h-[92vh] overflow-y-auto rounded-[16px] bg-[#110E10] border-2 shadow-2xl ${
           isWarningOnly
             ? "border-amber-500/80 shadow-[0_0_80px_rgba(245,158,11,0.35)]"
             : "border-red-500/80 shadow-[0_0_90px_rgba(239,68,68,0.45)]"
@@ -110,7 +208,7 @@ export const OutageAlertModal: React.FC<Props> = ({
           {activeKey && (
             <button
               type="button"
-              onClick={() => setMinimizedForId(activeKey)}
+              onClick={() => setMinimizedForKey(activeKey)}
               className="px-2.5 py-1 rounded bg-[#1B1416] hover:bg-[#261B1E] border border-white/15 text-[11px] text-zinc-300 flex items-center gap-1 cursor-pointer"
             >
               <Minimize2 className="w-3.5 h-3.5" />
@@ -119,8 +217,8 @@ export const OutageAlertModal: React.FC<Props> = ({
           )}
         </div>
 
-        <div className="p-5 space-y-4">
-          <div className="grid grid-cols-3 gap-3">
+        <div className="p-4 sm:p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
             <div className="p-3 rounded-xl bg-[#181316] border border-white/10">
               <div className="text-[11px] text-zinc-400">Website Status</div>
               <div
@@ -187,7 +285,7 @@ export const OutageAlertModal: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => {
-                  if (activeKey) setMinimizedForId(activeKey);
+                  if (activeKey) setMinimizedForKey(activeKey);
                   onOpenFullDrawer(incident);
                 }}
                 className="px-3.5 py-2 rounded-lg bg-[#1A1A22] hover:bg-[#24242F] border border-white/10 text-[12px] font-medium text-zinc-200 flex items-center gap-1.5 cursor-pointer"

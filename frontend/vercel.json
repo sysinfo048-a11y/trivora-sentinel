@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://harmony-imagine-naples-advised.trycloudflare.com/api/$1"
+    },
+    {
+      "source": "/health",
+      "destination": "https://harmony-imagine-naples-advised.trycloudflare.com/health"
+    },
+    {
+      "source": "/((?!assets/|api/|health).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

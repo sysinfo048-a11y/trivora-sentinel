@@ -15,3 +15,5 @@ dist/
 *.tsbuildinfo
 .pnpm-store/
 .DS_Store
+.vercel
+demo/tunnel_logs/

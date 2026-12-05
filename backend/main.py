@@ -195,13 +195,13 @@ def incident(iid: str) -> Incident:
 async def simulate(req: SimulateFailureRequest) -> Incident:
     if req.scenario != "memory_leak":
         raise HTTPException(400, "the live store exposes memory_leak via simulate; use /api/demo/* for other faults.")
-    existing = db.active_incident()
-    if existing:
-        return ui_adapter._incident(existing)
     try:
         victim = await victim_client.admin_leak()
     except Exception as e:
         raise HTTPException(502, f"victim unreachable: {e}") from e
+    existing = db.active_incident()
+    if existing:
+        return ui_adapter._incident(existing)
     inc = collector.arm({"phase": "armed", "victim": victim})
     db.append_action(inc["id"], {"ts": time.time(), "step": "arm", "detail": "operator armed the fault from the dashboard"})
     return ui_adapter._incident(db.get_incident(inc["id"]) or inc)
@@ -463,7 +463,7 @@ class ChatRequest(BaseModel):
 
 
 class ApiKeyRequest(BaseModel):
-    apiKey: str = Field(min_length=8, max_length=256)
+    apiKey: str = Field(default="", max_length=256)
     baseUrl: str = ""
     model: str = "gemini-3.5-flash-lite"
 
@@ -471,7 +471,13 @@ class ApiKeyRequest(BaseModel):
 @app.post("/api/settings/apikey", dependencies=[Depends(auth.require_demo_token)])
 def save_api_key(req: ApiKeyRequest, request: Request) -> dict:
     validated_url = auth.validate_llm_base_url(req.baseUrl)
-    runtime.api_key = req.apiKey.strip()
+    key_clean = req.apiKey.strip()
+    if key_clean:
+        if len(key_clean) < 8:
+            raise HTTPException(400, "API key must be at least 8 characters")
+        runtime.api_key = key_clean
+    elif not runtime.api_key:
+        raise HTTPException(400, "API key is required when no active key is configured")
     if validated_url:
         runtime.base_url = validated_url
     if req.model.strip():
@@ -484,7 +490,19 @@ def save_api_key(req: ApiKeyRequest, request: Request) -> dict:
         decision="allowed",
         reason=f"Updated model={runtime.model}",
     )
-    return {"ok": True, "configured": bool(runtime.api_key), "model": runtime.model}
+    return {
+        "ok": True,
+        "configured": bool(runtime.api_key),
+        "model": runtime.model,
+        "baseUrl": runtime.base_url,
+    }
+
+
+@app.post("/api/incidents/{iid}/reanalyze", response_model=Incident, dependencies=[Depends(auth.require_demo_token)])
+async def reanalyze_incident(iid: str) -> Incident:
+    inc = _incident_or_404(iid)
+    await collector.diagnose(iid, inc["type"], inc.get("evidence") or {})
+    return ui_adapter._incident(db.get_incident(iid) or inc)
 
 
 @app.post("/api/chat", dependencies=[Depends(auth.check_chat_rate_limit)])

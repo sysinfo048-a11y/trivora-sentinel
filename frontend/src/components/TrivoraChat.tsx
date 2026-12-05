@@ -119,23 +119,23 @@ export const TrivoraChat: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-40">
+    <div className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-40">
       {!open ? (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="h-11 px-4 rounded-full bg-[#141419] hover:bg-[#1B1B22] border border-[#E85D2A]/60 shadow-[0_8px_30px_rgba(232,93,42,0.28)] flex items-center gap-2.5 text-[12.5px] font-semibold text-white transition-all cursor-pointer"
+          className="h-11 px-3.5 sm:px-4 rounded-full bg-[#141419] hover:bg-[#1B1B22] border border-[#E85D2A]/60 shadow-[0_8px_30px_rgba(232,93,42,0.28)] flex items-center gap-2 sm:gap-2.5 text-[12px] sm:text-[12.5px] font-semibold text-white transition-all cursor-pointer"
         >
           <span className="w-6 h-6 rounded-full bg-[#E85D2A] flex items-center justify-center">
             <Bot className="w-3.5 h-3.5 text-white" />
           </span>
           <span>Ask TRIVORA</span>
-          <span className="px-1.5 py-0.5 rounded bg-[#24120D] text-[#F97316] text-[10px]">
+          <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-[#24120D] text-[#F97316] text-[10px]">
             AI Agent
           </span>
         </button>
       ) : (
-        <div className="w-[370px] sm:w-[400px] h-[520px] rounded-[12px] bg-[#101014] border border-[#262630] shadow-[0_20px_60px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden">
+        <div className="w-[calc(100vw-24px)] sm:w-[400px] h-[75vh] sm:h-[520px] max-h-[560px] rounded-[12px] bg-[#101014] border border-[#262630] shadow-[0_20px_60px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden">
           {/* Header */}
           <div className="px-4 py-3 bg-[#141419] border-b border-[#22222B] flex items-center justify-between">
             <div className="flex items-center gap-2.5">

@@ -188,6 +188,8 @@ export interface SystemSettings {
   requireApprovalForHighRisk: boolean;
   anomalySensitivity: "standard" | "strict" | "relaxed";
   aiProvider: string;
+  aiModel?: string;
+  aiBaseUrl?: string;
   geminiConfigured: boolean;
 }
 

@@ -8,12 +8,19 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
 
+def _normalize_url(raw: str, default_scheme: str = "http") -> str:
+    val = (raw or "").strip().rstrip("/")
+    if val and not val.startswith(("http://", "https://")):
+        return f"{default_scheme}://{val}"
+    return val
+
+
 @dataclass(frozen=True)
 class Settings:
     # monitored service
-    victim_url: str = os.getenv("VICTIM_URL", "http://127.0.0.1:8080")
+    victim_url: str = _normalize_url(os.getenv("VICTIM_URL", "http://127.0.0.1:8080"))
     victim_admin_token: str = os.getenv("VICTIM_ADMIN_TOKEN", "demo-token")
-    public_store_url: str = os.getenv("PUBLIC_STORE_URL", "")
+    public_store_url: str = _normalize_url(os.getenv("PUBLIC_STORE_URL", ""), default_scheme="https")
     service_id: str = os.getenv("SERVICE_ID", "nuve-store-01")
     service_name: str = os.getenv("SERVICE_NAME", "Nuvé.")
     service_region: str = os.getenv("SERVICE_REGION", "Coimbatore, India")

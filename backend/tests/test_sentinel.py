@@ -187,3 +187,25 @@ def test_auth_token_gate_and_docs_hidden(monkeypatch):
     finally:
         object.__setattr__(settings, "demo_token", prev_tok)
         object.__setattr__(settings, "demo_mode", prev_mode)
+
+
+def test_remote_restart_uses_http_reset_and_url_normalization(monkeypatch):
+    from config import _normalize_url  # noqa: E402
+
+    assert _normalize_url("nuve-store:10000") == "http://nuve-store:10000"
+    assert _normalize_url("https://store.example.com/") == "https://store.example.com"
+
+    prev_url = settings.victim_url
+    object.__setattr__(settings, "victim_url", "http://nuve-store:8080")
+    monkeypatch.setattr(runtime, "kill_switch", False)
+
+    async def _fake_reset():
+        return {"ok": True, "mem_pct": 21.0}
+
+    monkeypatch.setattr(executor.victim_client, "admin_reset", _fake_reset)
+    try:
+        out = asyncio.run(executor.execute("restart_process", actor="operator"))
+        assert out["ok"] is True
+        assert "nuve-store" in out["log"][0]
+    finally:
+        object.__setattr__(settings, "victim_url", prev_url)

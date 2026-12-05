@@ -1,7 +1,7 @@
 FROM node:22-alpine AS store-ui-builder
 WORKDIR /build
 COPY ecommerce-app/frontend/package.json ecommerce-app/frontend/pnpm-lock.yaml ./
-RUN corepack enable && pnpm install --frozen-lockfile
+RUN npm install -g pnpm@12 && pnpm install --frozen-lockfile
 COPY ecommerce-app/frontend/ ./
 RUN pnpm build
 
@@ -13,4 +13,4 @@ COPY ecommerce-app/backend/ ./
 COPY --from=store-ui-builder /build/dist /app/ecommerce-app/frontend/dist
 
 EXPOSE 8080
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["sh", "-c", "uvicorn app:app --host 0.0.0.0 --port ${PORT:-8080}"]

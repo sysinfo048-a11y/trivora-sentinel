@@ -137,11 +137,15 @@ export const api = {
     const { data } = await http.post("/chat", { message, confirm });
     return data;
   },
+  reanalyzeIncident: async (incidentId: string): Promise<Incident> => {
+    const { data } = await http.post<Incident>(`/incidents/${incidentId}/reanalyze`);
+    return data;
+  },
   saveApiKey: async (payload: {
-    apiKey: string;
+    apiKey?: string;
     baseUrl?: string;
     model?: string;
-  }): Promise<{ ok: boolean; configured: boolean; model: string }> => {
+  }): Promise<{ ok: boolean; configured: boolean; model: string; baseUrl?: string }> => {
     const { data } = await http.post("/settings/apikey", payload);
     return data;
   },

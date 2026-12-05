@@ -20,7 +20,8 @@ services:
       - ./backend/.env
     environment:
       - VICTIM_URL=http://store:8080
-      - PUBLIC_STORE_URL=http://localhost:8080
+      - PUBLIC_STORE_URL=${PUBLIC_STORE_URL:-http://localhost:8080}
+      - CORS_ORIGINS=${CORS_ORIGINS:-*}
       - DEMO_MODE=1
 
   caddy:

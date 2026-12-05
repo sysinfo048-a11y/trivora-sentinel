@@ -213,6 +213,8 @@ class SystemSettings(BaseModel):
     requireApprovalForHighRisk: bool = True
     anomalySensitivity: Literal["standard", "strict", "relaxed"] = "standard"
     aiProvider: str = "Rule-based RCA"
+    aiModel: str = "gemini-3.5-flash-lite"
+    aiBaseUrl: str = ""
     geminiConfigured: bool = False
 
 

@@ -19,6 +19,7 @@ import {
   HelpCircle,
   Home,
   Layers,
+  Menu,
   Monitor,
   Moon,
   PanelLeft,
@@ -34,6 +35,7 @@ import {
   Zap,
 } from "lucide-react";
 import { api, getDemoToken, setDemoToken } from "./api";
+import { AiEnginePanel } from "./components/AiEnginePanel";
 import { IncidentDrawer } from "./components/IncidentDrawer";
 import { OutageAlertModal } from "./components/OutageAlertModal";
 import { ResourceUsagePanel } from "./components/ResourceUsagePanel";
@@ -101,6 +103,7 @@ export function App() {
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [activeNav, setActiveNav] = useState<NavKey>("dashboard");
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [liveStreaming, setLiveStreaming] = useState<boolean>(true);
 
   const [regionFilter, setRegionFilter] = useState<string>("ALL");
@@ -112,6 +115,7 @@ export function App() {
   const [drawerIncidentId, setDrawerIncidentId] = useState<string | null>(null);
   const [drawerServerId, setDrawerServerId] = useState<string | null>(null);
   const [showSimModal, setShowSimModal] = useState<boolean>(false);
+  const [showAiModal, setShowAiModal] = useState<boolean>(false);
   const [showNotifPopover, setShowNotifPopover] = useState<boolean>(false);
   const [simulating, setSimulating] = useState<boolean>(false);
   const [alertOpenNonce, setAlertOpenNonce] = useState<number>(0);
@@ -368,12 +372,103 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-zinc-100 flex">
-      {/* Left Sidebar */}
+    <div className="min-h-screen bg-[#09090B] text-zinc-100 flex overflow-x-hidden">
+      {/* Mobile Slide-Over Navigation Drawer */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 md:hidden flex bg-black/75 backdrop-blur-xs">
+          <aside className="w-[248px] h-full bg-[#0D0D10] border-r border-[#1A1A20] flex flex-col select-none">
+            <div className="h-[52px] px-4 border-b border-[#17171C] flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-6 h-6 rounded-[6px] bg-[#E85D2A] flex items-center justify-center">
+                  <Zap className="w-3.5 h-3.5 text-white fill-white" />
+                </div>
+                <span className="text-[13.5px] font-semibold text-white">Project Sentinel</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                className="p-1 text-zinc-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
+              <div>
+                <div className="px-2 pb-1.5 text-[10px] font-semibold tracking-[0.08em] text-[#52525C]">
+                  MAIN NAVIGATION
+                </div>
+                <nav className="space-y-0.5">
+                  {MAIN_NAV.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeNav === item.key;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => {
+                          setActiveNav(item.key);
+                          setMobileNavOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-2.5 py-2 rounded-[7px] text-[12.5px] font-medium cursor-pointer ${
+                          isActive
+                            ? "bg-[#17171C] text-white border border-[#25252D]"
+                            : "text-[#8A8A96] hover:text-zinc-200"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <span>{item.label}</span>
+                        </span>
+                        {item.key === "alerts-incidents" && activeIncidentCount > 0 && (
+                          <span className="px-1.5 py-0.2 rounded-full bg-[#2B1510] border border-[#5B2516] text-[#F97316] text-[10px]">
+                            {activeIncidentCount}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+              <div>
+                <div className="px-2 pb-1.5 text-[10px] font-semibold tracking-[0.08em] text-[#52525C]">
+                  SUPPORT
+                </div>
+                <nav className="space-y-0.5">
+                  {SUPPORT_NAV.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeNav === item.key;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => {
+                          setActiveNav(item.key);
+                          setMobileNavOpen(false);
+                        }}
+                        className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[7px] text-[12.5px] font-medium cursor-pointer ${
+                          isActive
+                            ? "bg-[#17171C] text-white border border-[#25252D]"
+                            : "text-[#8A8A96] hover:text-zinc-200"
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
+              </div>
+            </div>
+          </aside>
+          <div className="flex-1" onClick={() => setMobileNavOpen(false)} />
+        </div>
+      )}
+
+      {/* Left Sidebar (Desktop) */}
       <aside
-        className={`${
+        className={`hidden md:flex ${
           sidebarCollapsed ? "w-[68px]" : "w-[228px]"
-        } shrink-0 bg-[#0D0D10] border-r border-[#1A1A20] flex flex-col transition-all duration-200 select-none`}
+        } shrink-0 bg-[#0D0D10] border-r border-[#1A1A20] flex-col transition-all duration-200 select-none`}
       >
         <div className="h-[52px] px-3.5 border-b border-[#17171C] flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -488,20 +583,30 @@ export function App() {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 bg-[#08080A] bg-[radial-gradient(ellipse_at_top_right,rgba(232,93,42,0.10),transparent_45%),radial-gradient(ellipse_at_bottom_left,rgba(56,189,248,0.06),transparent_45%)]">
-        <header className="h-[52px] px-5 border-b border-[#18181E] flex items-center justify-between gap-4 bg-[#0B0B0E]">
-          <div className="w-full max-w-[260px] h-8 px-2.5 rounded-[7px] bg-[#121216] border border-[#212128] focus-within:border-[#3A3A46] flex items-center gap-2">
-            <Search className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-            <input
-              id="sentinel-global-search"
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search anything"
-              className="w-full bg-transparent text-[12px] text-zinc-200 placeholder:text-[#62626D] focus:outline-none"
-            />
-            <span className="px-1.5 py-0.5 rounded bg-[#1B1B22] border border-[#282832] text-[10px] text-zinc-400 shrink-0">
-              ⌘ K
-            </span>
+        <header className="h-[52px] px-3 sm:px-5 border-b border-[#18181E] flex items-center justify-between gap-2 sm:gap-4 bg-[#0B0B0E]">
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              className="md:hidden w-8 h-8 rounded-[7px] bg-[#141418] border border-[#222229] text-zinc-300 flex items-center justify-center shrink-0 cursor-pointer"
+              aria-label="Open menu"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <div className="w-full max-w-[260px] h-8 px-2.5 rounded-[7px] bg-[#121216] border border-[#212128] focus-within:border-[#3A3A46] flex items-center gap-2">
+              <Search className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+              <input
+                id="sentinel-global-search"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search..."
+                className="w-full bg-transparent text-[12px] text-zinc-200 placeholder:text-[#62626D] focus:outline-none min-w-0"
+              />
+              <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-[#1B1B22] border border-[#282832] text-[10px] text-zinc-400 shrink-0">
+                ⌘ K
+              </span>
+            </div>
           </div>
 
           <div className="flex items-center gap-2 relative">
@@ -616,7 +721,7 @@ export function App() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-5 space-y-4">
+        <main className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-[20px] font-semibold tracking-tight text-white">
@@ -627,9 +732,9 @@ export function App() {
                 <span className="text-[#E85D2A] font-medium tabular-nums">
                   {data.kpis.globalUptime}%
                 </span>{" "}
-                · Monitoring Nuvé. Fashion Store (:8080) with{" "}
+                · Monitoring Nuvé. Fashion Store with{" "}
                 <span className="text-zinc-300">
-                  {data.settings.autonomousMode ? "Auto-Fix Mode ON" : "Ask Me Before Fixing"}
+                  {data.settings.autonomousMode ? "Auto-Fix Mode ON" : "Human Approval Gate"}
                 </span>
                 .
               </p>
@@ -638,11 +743,28 @@ export function App() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => setShowAiModal(true)}
+                className="h-8 px-3 rounded-[7px] bg-[#14141A] hover:bg-[#1C1C24] border border-[#2B2B36] text-zinc-200 text-[12px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Configure AI Model & API Key"
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    data.settings.geminiConfigured ? "bg-emerald-400" : "bg-amber-400"
+                  }`}
+                />
+                <Cpu className="w-3.5 h-3.5 text-[#E85D2A]" />
+                <span className="font-mono text-[11.5px]">
+                  {data.settings.aiModel || "gemini-3.5-flash-lite"}
+                </span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setShowSimModal(true)}
                 className="h-8 px-3 rounded-[7px] bg-[#24120D] hover:bg-[#321811] border border-[#5B2516] text-[#F26B3A] text-[12px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Zap className="w-3.5 h-3.5" />
-                <span>Test Website Down</span>
+                <span>Chaos Controls</span>
               </button>
 
               <button
@@ -680,6 +802,7 @@ export function App() {
               onInspectServer={openServerInspect}
               onSimulate={(s) => handleSimulateLeak(s)}
               onUpdateSettings={handleUpdateSettings}
+              onRefreshDashboard={loadDashboard}
             />
           ) : (
             <>
@@ -743,7 +866,24 @@ export function App() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-zinc-500 mr-1">Test Issue:</span>
+                      <span className="text-[11px] text-zinc-500 mr-1">Fault Triggers:</span>
+                      <button
+                        type="button"
+                        disabled={simulating}
+                        onClick={async () => {
+                          setSimulating(true);
+                          try {
+                            await api.simulateFailure({ scenario: "memory_leak" });
+                            await loadDashboard();
+                          } finally {
+                            setSimulating(false);
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-md bg-[#23190F] hover:bg-[#312214] border border-amber-400/50 text-amber-200 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                        title="Triggers Pre-Crash Warning first (~6s), then OOM Crash (503) + Big Alert"
+                      >
+                        ⚡ Pre-Crash → Crash
+                      </button>
                       <button
                         type="button"
                         disabled={simulating}
@@ -1052,7 +1192,69 @@ export function App() {
                   </div>
                 </div>
 
-                <div className="overflow-x-auto">
+                {/* Mobile Server Cards */}
+                <div className="md:hidden divide-y divide-[#18181E]">
+                  {filteredServers.map((srv) => {
+                    const isCrit = srv.status === "Critical";
+                    const isWarn = srv.status === "Warning";
+                    const isHeal = srv.status === "Healing";
+                    return (
+                      <div
+                        key={srv.id}
+                        onClick={() => openServerInspect(srv.id)}
+                        className="p-4 space-y-3 hover:bg-[#15151A] cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 font-medium text-[13px] text-zinc-100">
+                            <span
+                              className={`w-2 h-2 rounded-full ${
+                                isCrit
+                                  ? "bg-red-500 animate-pulse"
+                                  : isWarn
+                                  ? "bg-amber-400"
+                                  : "bg-emerald-400"
+                              }`}
+                            />
+                            <span>
+                              {srv.flag} {srv.name}
+                            </span>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-[5px] text-[10.5px] font-medium border ${
+                              isCrit
+                                ? "bg-red-500/12 text-red-400 border-red-500/25"
+                                : isWarn || isHeal
+                                ? "bg-amber-500/12 text-amber-300 border-amber-500/25"
+                                : "bg-emerald-500/12 text-emerald-400 border-emerald-500/25"
+                            }`}
+                          >
+                            {srv.status}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-4 gap-2 text-[11.5px] bg-[#0D0D10] p-2.5 rounded-lg border border-[#1B1B22]">
+                          <div>
+                            <div className="text-[10px] text-zinc-500">CPU</div>
+                            <div className="font-semibold tabular-nums">{srv.cpu}%</div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-zinc-500">Mem</div>
+                            <div className="font-semibold tabular-nums">{srv.memory}%</div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-zinc-500">Latency</div>
+                            <div className="font-semibold tabular-nums">{srv.responseMs}ms</div>
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-zinc-500">Net</div>
+                            <div className="font-semibold tabular-nums">{srv.networkMbps}M</div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-[#1A1A20] text-[11.5px] font-medium text-[#70707C]">
@@ -1189,7 +1391,7 @@ export function App() {
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[#E85D2A]" />
                 <h2 className="text-[14px] font-semibold text-white">
-                  Test Website Problems (Nuvé. Store)
+                  Fault Injection Console (Nuvé. Store)
                 </h2>
               </div>
               <button
@@ -1202,7 +1404,7 @@ export function App() {
             </div>
             <div className="p-5 space-y-2.5">
               <p className="text-[12px] text-zinc-400">
-                Choose a real problem to trigger on the Nuvé. store, then watch the Alert Screen pop up automatically and fix it from here:
+                Trigger a live fault on the Nuvé. store to observe detection, AI root-cause analysis, and self-healing recovery:
               </p>
 
               <button
@@ -1304,13 +1506,48 @@ export function App() {
         </div>
       )}
 
-      {/* Optional Demo Token Gate Modal when server enforces DEMO_TOKEN */}
+      {/* Adaptive AI Model & API Key Modal */}
+      {showAiModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+          <div className="w-full max-w-[500px] rounded-[12px] bg-[#111115] border border-[#24242D] shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#1E1E26] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-[#E85D2A]" />
+                <h2 className="text-[14px] font-semibold text-white">
+                  Adaptive AI Engine &amp; API Key
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAiModal(false)}
+                className="text-zinc-500 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5">
+              <AiEnginePanel
+                settings={data.settings}
+                activeIncidentId={
+                  data.incidents.find(
+                    (i) => i.status !== "Resolved" && i.status !== "Rejected"
+                  )?.id ?? null
+                }
+                onUpdated={loadDashboard}
+                onClose={() => setShowAiModal(false)}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Optional Auth Token Gate Modal when server enforces DEMO_TOKEN */}
       {showTokenPrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
           <div className="w-full max-w-sm rounded-xl bg-[#111116] border border-[#262630] p-5 space-y-3">
-            <div className="text-[14px] font-semibold text-white">Operator Demo Token Required</div>
+            <div className="text-[14px] font-semibold text-white">Operator Auth Token Required</div>
             <p className="text-[12px] text-zinc-400">
-              Enter the <code className="text-zinc-200">DEMO_TOKEN</code> to unlock remediation and fault-injection actions.
+              Enter your operator token to unlock remediation and fault-control actions.
             </p>
             <input
               type="password"
@@ -1344,7 +1581,13 @@ export function App() {
 
       {/* Critical Outage Alert Screen when Website is Down */}
       <OutageAlertModal
-        incident={data.incidents.find((i) => i.status !== "Resolved" && i.status !== "Rejected") ?? null}
+        incident={
+          data.incidents.find(
+            (i) => i.severity === "Critical" && i.status !== "Resolved" && i.status !== "Rejected"
+          ) ??
+          data.incidents.find((i) => i.status !== "Resolved" && i.status !== "Rejected") ??
+          null
+        }
         server={data.servers[0] ?? null}
         forceOpenKey={alertOpenNonce}
         onHealNow={async (incId) => {
