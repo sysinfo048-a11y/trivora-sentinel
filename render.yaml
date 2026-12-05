@@ -36,7 +36,7 @@ services:
           name: nuve-store
           property: host
       - key: CORS_ORIGINS
-        value: https://trivora-sentinel.onrender.com,http://127.0.0.1:8000
+        value: https://trivora-sentinel.onrender.com,https://trivora-sentinel-live.vercel.app,http://127.0.0.1:8000
       - key: DEMO_TOKEN
         generateValue: true
       - key: DASH_USER
