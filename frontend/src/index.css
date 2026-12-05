@@ -34,83 +34,83 @@
   background: rgba(255, 255, 255, 0.36);
 }
 
-/* Crisp Transparent Frosted Glass Panels (high-contrast tinted scrim prevents glare & blur) */
+/* Lighter Luminous Frosted Glass Panels */
 .glass-card {
-  background: linear-gradient(135deg, rgba(16, 25, 56, 0.62) 0%, rgba(12, 18, 42, 0.56) 100%);
-  backdrop-filter: blur(18px) saturate(155%);
-  -webkit-backdrop-filter: blur(18px) saturate(155%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 12px 32px rgba(4, 9, 26, 0.35);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.17) 0%, rgba(255, 255, 255, 0.08) 100%);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 12px 32px rgba(15, 23, 62, 0.22);
 }
 
 .glass-sidebar {
-  background: linear-gradient(180deg, rgba(14, 22, 50, 0.68) 0%, rgba(10, 16, 38, 0.64) 100%);
-  backdrop-filter: blur(22px) saturate(155%);
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
-  border-right: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.07) 100%);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  border-right: 1px solid rgba(255, 255, 255, 0.24);
 }
 
 .glass-topbar {
-  background: rgba(14, 22, 50, 0.60);
-  backdrop-filter: blur(18px) saturate(155%);
-  -webkit-backdrop-filter: blur(18px) saturate(155%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
 }
 
 .glass-inset {
-  background: rgba(12, 19, 44, 0.58);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 23, 52, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.22);
 }
 
 .glass-card-hover {
   transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
 }
 .glass-card-hover:hover {
-  background: linear-gradient(135deg, rgba(22, 34, 72, 0.72) 0%, rgba(16, 24, 54, 0.66) 100%);
-  border-color: rgba(255, 255, 255, 0.36);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 16px 38px rgba(4, 9, 26, 0.42);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.13) 100%);
+  border-color: rgba(255, 255, 255, 0.44);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 16px 38px rgba(15, 23, 62, 0.28);
 }
 
-/* Studio Silk Backside Themes (clean diagonal lighting + subtle hairline blueprint) */
+/* Lighter Luminous Studio Silk Themes */
 .theme-velvet {
-  background-color: #080d1b;
+  background-color: #1e3a8a;
   background-image:
-    radial-gradient(120% 70% at 15% -10%, rgba(59, 130, 246, 0.34) 0%, transparent 58%),
-    radial-gradient(90% 60% at 92% 105%, rgba(249, 115, 22, 0.22) 0%, transparent 55%),
-    linear-gradient(145deg, #070b17 0%, #0e1735 52%, #0a1026 100%);
+    radial-gradient(115% 75% at 12% -5%, rgba(56, 189, 248, 0.46) 0%, transparent 56%),
+    radial-gradient(88% 62% at 92% 102%, rgba(251, 146, 60, 0.34) 0%, transparent 55%),
+    linear-gradient(140deg, #172554 0%, #1e3a8a 48%, #312e81 100%);
 }
 
 .theme-cosmos {
-  background-color: #0a0818;
+  background-color: #4c1d95;
   background-image:
-    radial-gradient(110% 70% at 85% -5%, rgba(139, 92, 246, 0.36) 0%, transparent 56%),
-    radial-gradient(85% 55% at 10% 95%, rgba(56, 189, 248, 0.22) 0%, transparent 54%),
-    linear-gradient(145deg, #090716 0%, #171038 50%, #0d0d29 100%);
+    radial-gradient(110% 72% at 86% -5%, rgba(192, 132, 252, 0.45) 0%, transparent 56%),
+    radial-gradient(85% 58% at 10% 96%, rgba(56, 189, 248, 0.34) 0%, transparent 54%),
+    linear-gradient(140deg, #2e1065 0%, #4c1d95 50%, #3730a3 100%);
 }
 
 .theme-oceanic {
-  background-color: #06131f;
+  background-color: #115e59;
   background-image:
-    radial-gradient(115% 68% at 20% -8%, rgba(6, 182, 212, 0.30) 0%, transparent 56%),
-    radial-gradient(88% 58% at 88% 100%, rgba(16, 185, 129, 0.22) 0%, transparent 54%),
-    linear-gradient(145deg, #05111b 0%, #092539 50%, #0a1a32 100%);
+    radial-gradient(115% 70% at 18% -6%, rgba(34, 211, 238, 0.42) 0%, transparent 56%),
+    radial-gradient(88% 60% at 90% 100%, rgba(52, 211, 153, 0.34) 0%, transparent 54%),
+    linear-gradient(140deg, #0f3a4a 0%, #0f766e 50%, #1d4ed8 100%);
 }
 
 .theme-obsidian {
-  background-color: #0f0a13;
+  background-color: #581c5c;
   background-image:
-    radial-gradient(115% 68% at 82% -6%, rgba(244, 63, 94, 0.26) 0%, transparent 55%),
-    radial-gradient(85% 58% at 14% 98%, rgba(245, 158, 11, 0.20) 0%, transparent 54%),
-    linear-gradient(145deg, #0c0810 0%, #201022 50%, #140e24 100%);
+    radial-gradient(115% 70% at 82% -6%, rgba(251, 113, 133, 0.40) 0%, transparent 55%),
+    radial-gradient(85% 60% at 12% 98%, rgba(251, 191, 36, 0.30) 0%, transparent 54%),
+    linear-gradient(140deg, #3b1347 0%, #6b2152 50%, #7c2d12 100%);
 }
 
 .bg-arch-grid {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
   background-size: 40px 40px;
-  mask-image: radial-gradient(ellipse 85% 80% at 50% 40%, #000 35%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 40%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 88% 82% at 50% 40%, #000 40%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 40%, #000 40%, transparent 100%);
 }
 
 @keyframes auraDrift {

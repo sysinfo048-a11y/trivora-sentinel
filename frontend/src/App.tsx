@@ -1071,12 +1071,12 @@ export function App() {
               />
               <span>
                 {bgTheme === "cosmos"
-                  ? "Velvet Violet"
+                  ? "Violet Glow"
                   : bgTheme === "oceanic"
-                  ? "Deep Ocean"
+                  ? "Aqua Breeze"
                   : bgTheme === "obsidian"
-                  ? "Obsidian Ember"
-                  : "Midnight Silk"}
+                  ? "Sunrise Rose"
+                  : "Sky Silk"}
               </span>
             </button>
 

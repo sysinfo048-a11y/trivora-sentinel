@@ -3,34 +3,81 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Trivora Sentinel · Judge Telemetry &amp; Fault Simulator</title>
+  <title>Trivora Sentinel · CPU &amp; Speed Simulator</title>
   <style>
     :root {
-      --bg: #09090c;
-      --card: #121218;
-      --card-2: #17171f;
-      --border: #252532;
-      --text: #f4f4f5;
-      --muted: #9ca3af;
+      --text: #ffffff;
+      --muted: #dbeafe;
       --accent: #e85d2a;
       --accent-2: #f97316;
-      --ok: #10b981;
-      --warn: #f59e0b;
-      --crit: #ef4444;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --crit: #f87171;
       --info: #38bdf8;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at top right, rgba(232,93,42,0.12), transparent 38%), var(--bg);
       color: var(--text);
       min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      transition: background 0.5s ease;
+    }
+    body.theme-velvet {
+      background-color: #1e3a8a;
+      background-image:
+        radial-gradient(115% 75% at 12% -5%, rgba(56, 189, 248, 0.46) 0%, transparent 56%),
+        radial-gradient(88% 62% at 92% 102%, rgba(251, 146, 60, 0.34) 0%, transparent 55%),
+        linear-gradient(140deg, #172554 0%, #1e3a8a 48%, #312e81 100%);
+    }
+    body.theme-cosmos {
+      background-color: #4c1d95;
+      background-image:
+        radial-gradient(110% 72% at 86% -5%, rgba(192, 132, 252, 0.45) 0%, transparent 56%),
+        radial-gradient(85% 58% at 10% 96%, rgba(56, 189, 248, 0.34) 0%, transparent 54%),
+        linear-gradient(140deg, #2e1065 0%, #4c1d95 50%, #3730a3 100%);
+    }
+    body.theme-oceanic {
+      background-color: #115e59;
+      background-image:
+        radial-gradient(115% 70% at 18% -6%, rgba(34, 211, 238, 0.42) 0%, transparent 56%),
+        radial-gradient(88% 60% at 90% 100%, rgba(52, 211, 153, 0.34) 0%, transparent 54%),
+        linear-gradient(140deg, #0f3a4a 0%, #0f766e 50%, #1d4ed8 100%);
+    }
+    body.theme-obsidian {
+      background-color: #581c5c;
+      background-image:
+        radial-gradient(115% 70% at 82% -6%, rgba(251, 113, 133, 0.40) 0%, transparent 55%),
+        radial-gradient(85% 60% at 12% 98%, rgba(251, 191, 36, 0.30) 0%, transparent 54%),
+        linear-gradient(140deg, #3b1347 0%, #6b2152 50%, #7c2d12 100%);
+    }
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+      background-size: 40px 40px;
+      mask-image: radial-gradient(ellipse 88% 82% at 50% 40%, #000 40%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 40%, #000 40%, transparent 100%);
     }
     .wrap {
+      position: relative;
+      z-index: 1;
       max-width: 1120px;
       margin: 0 auto;
       padding: 24px 18px 48px;
+    }
+    .glass-card {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.17) 0%, rgba(255, 255, 255, 0.08) 100%);
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 12px 32px rgba(15, 23, 62, 0.22);
     }
     .topbar {
       display: flex;
@@ -38,18 +85,14 @@
       align-items: center;
       justify-content: space-between;
       gap: 14px;
-      padding-bottom: 18px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 20px;
+      padding: 14px 18px;
+      border-radius: 14px;
+      margin-bottom: 18px;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+    .brand { display: flex; align-items: center; gap: 12px; }
     .badge {
-      width: 38px;
-      height: 38px;
+      width: 40px;
+      height: 40px;
       border-radius: 10px;
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
       display: grid;
@@ -57,7 +100,7 @@
       font-weight: 800;
       font-size: 16px;
       color: #fff;
-      box-shadow: 0 0 24px rgba(232,93,42,0.45);
+      box-shadow: 0 0 24px rgba(249,115,22,0.5);
     }
     h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
     .sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
@@ -67,59 +110,59 @@
       align-items: center;
       gap: 7px;
       padding: 8px 13px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--card-2);
-      color: var(--text);
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
       font-size: 12.5px;
       font-weight: 600;
       text-decoration: none;
       cursor: pointer;
       transition: background .15s, border-color .15s, transform .08s;
     }
-    .btn:hover { background: #1e1e29; border-color: #3a3a4c; }
+    .btn:hover { background: rgba(255, 255, 255, 0.24); border-color: rgba(255, 255, 255, 0.45); }
     .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary {
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
       border-color: transparent;
-      color: #fff;
+      box-shadow: 0 4px 18px rgba(249,115,22,0.4);
     }
-    .btn-primary:hover { filter: brightness(1.06); }
     .btn-ok {
-      background: rgba(16,185,129,0.16);
-      border-color: rgba(16,185,129,0.45);
-      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.24);
+      border-color: rgba(52, 211, 153, 0.55);
+      color: #d1fae5;
     }
     .btn-warn {
-      background: rgba(245,158,11,0.14);
-      border-color: rgba(245,158,11,0.42);
-      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.24);
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #fef3c7;
     }
     .btn-crit {
-      background: rgba(239,68,68,0.15);
-      border-color: rgba(239,68,68,0.45);
-      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.26);
+      border-color: rgba(248, 113, 113, 0.55);
+      color: #fee2e2;
     }
     .conn-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 10px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 14px;
+      border-radius: 13px;
+      padding: 12px 15px;
       margin-bottom: 18px;
     }
-    .conn-bar label { font-size: 11.5px; color: var(--muted); }
+    .conn-bar label { font-size: 11.5px; color: var(--muted); font-weight: 500; }
     .input {
-      background: #0b0b10;
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 7px;
+      background: rgba(15, 23, 52, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      border-radius: 8px;
       padding: 7px 10px;
       font-size: 12.5px;
+      outline: none;
     }
+    .input:focus { border-color: rgba(255,255,255,0.55); }
     .metrics-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
@@ -127,14 +170,12 @@
       margin-bottom: 18px;
     }
     .metric-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 13px;
       padding: 14px 15px;
     }
-    .metric-label { font-size: 11.5px; color: var(--muted); }
+    .metric-label { font-size: 11.5px; color: var(--muted); font-weight: 500; }
     .metric-val { font-size: 24px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
-    .metric-note { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .metric-note { font-size: 11px; color: #e2e8f0; margin-top: 4px; }
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
@@ -142,8 +183,6 @@
       margin-bottom: 18px;
     }
     .panel {
-      background: var(--card);
-      border: 1px solid var(--border);
       border-radius: 14px;
       padding: 18px;
     }
@@ -153,12 +192,12 @@
       justify-content: space-between;
       margin-bottom: 14px;
     }
-    .panel-title h2 { margin: 0; font-size: 14.5px; font-weight: 650; }
+    .panel-title h2 { margin: 0; font-size: 15px; font-weight: 700; }
     .slider-row {
-      padding: 12px 13px;
-      border-radius: 10px;
-      background: #0d0d13;
-      border: 1px solid #1f1f2b;
+      padding: 12px 14px;
+      border-radius: 11px;
+      background: rgba(15, 23, 52, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       margin-bottom: 12px;
     }
     .slider-top {
@@ -171,7 +210,7 @@
     .slider-num {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-weight: 700;
-      color: var(--info);
+      color: #7dd3fc;
     }
     input[type="range"] {
       width: 100%;
@@ -185,28 +224,29 @@
       margin-top: 8px;
     }
     .pill {
-      padding: 5px 9px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: #171721;
-      color: #d4d4d8;
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
       font-size: 11.5px;
+      font-weight: 500;
       cursor: pointer;
     }
-    .pill:hover { border-color: var(--accent-2); color: #fff; }
+    .pill:hover { background: rgba(255, 255, 255, 0.24); border-color: #fff; }
     .fault-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
       gap: 9px;
     }
     .log-box {
-      background: #07070a;
-      border: 1px solid var(--border);
+      background: rgba(15, 23, 52, 0.36);
+      border: 1px solid rgba(255, 255, 255, 0.20);
       border-radius: 10px;
       padding: 12px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 11.5px;
-      color: #a1a1aa;
+      color: #f1f5f9;
       max-height: 170px;
       overflow-y: auto;
       line-height: 1.5;
@@ -218,167 +258,170 @@
       border-radius: 50%;
       margin-right: 6px;
       background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
     }
-    .dot.warn { background: var(--warn); }
-    .dot.crit { background: var(--crit); }
+    .dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+    .dot.crit { background: var(--crit); box-shadow: 0 0 8px var(--crit); }
     .switch-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 11px 13px;
-      border-radius: 10px;
-      background: #0d0d13;
-      border: 1px solid #1f1f2b;
+      padding: 12px 14px;
+      border-radius: 11px;
+      background: rgba(15, 23, 52, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       margin-top: 12px;
     }
   </style>
 </head>
-<body>
+<body class="theme-velvet">
+  <div class="grid-bg"></div>
   <div class="wrap">
-    <div class="topbar">
+    <div class="topbar glass-card">
       <div class="brand">
         <div class="badge">TS</div>
         <div>
-          <h1>Trivora Sentinel · Judge Telemetry Simulator</h1>
-          <div class="sub">Real-time CPU, Memory, Latency &amp; Outage control deck for live judge demos</div>
+          <h1>Trivora Sentinel · CPU &amp; Speed Sliders</h1>
+          <div class="sub">Control Nuvé. shop load, speed, memory &amp; live failures in front of judges</div>
         </div>
       </div>
       <div class="nav-actions">
+        <button id="btnThemeCycle" type="button" class="btn">Sky Silk</button>
         <a id="openSentinelLink" href="/" target="_blank" rel="noreferrer" class="btn">Open Sentinel UI</a>
-        <a id="openStoreLink" href="https://nuve-store-sucj.onrender.com" target="_blank" rel="noreferrer" class="btn">Open Live Nuvé Store</a>
-        <button id="btnResetAll" type="button" class="btn btn-ok">Restore Healthy (200 OK)</button>
+        <a id="openStoreLink" href="https://nuve-store-sucj.onrender.com" target="_blank" rel="noreferrer" class="btn">Open Nuvé Store</a>
+        <button id="btnResetAll" type="button" class="btn btn-ok">✓ Restore Healthy</button>
       </div>
     </div>
 
-    <div class="conn-bar">
+    <div class="conn-bar glass-card">
       <div>
         <label for="sentinelUrl">Sentinel Control Server</label><br />
         <input id="sentinelUrl" class="input" style="width:270px" placeholder="https://trivora-sentinel.onrender.com" />
       </div>
       <div>
-        <label for="demoToken">Optional X-Demo-Token (if server auth enabled)</label><br />
-        <input id="demoToken" type="password" class="input" style="width:220px" placeholder="Leave blank if open demo" />
+        <label for="demoToken">Optional Operator Token</label><br />
+        <input id="demoToken" type="password" class="input" style="width:210px" placeholder="Leave blank if open demo" />
       </div>
       <div style="display:flex; gap:6px; align-self:flex-end;">
         <button id="btnUseSame" type="button" class="btn">This Origin</button>
         <button id="btnUseRender" type="button" class="btn">Render Cloud</button>
         <button id="btnUseLocal" type="button" class="btn">Local :8000</button>
       </div>
-      <div style="margin-left:auto; font-size:12px;">
+      <div style="margin-left:auto; font-size:12px; font-weight:600;">
         <span id="connDot" class="dot warn"></span>
         <span id="connText">Connecting...</span>
       </div>
     </div>
 
     <div class="metrics-grid">
-      <div class="metric-card">
-        <div class="metric-label">Live CPU Usage</div>
+      <div class="metric-card glass-card">
+        <div class="metric-label">Server Processor (CPU)</div>
         <div id="mCpu" class="metric-val">--%</div>
-        <div id="mCpuNote" class="metric-note">Threshold: 80% warning / 90% critical</div>
+        <div id="mCpuNote" class="metric-note">Alerts at 80% warn / 90% crit</div>
       </div>
-      <div class="metric-card">
-        <div class="metric-label">Live Memory Usage</div>
+      <div class="metric-card glass-card">
+        <div class="metric-label">Server Memory (RAM)</div>
         <div id="mMem" class="metric-val">--%</div>
-        <div id="mMemNote" class="metric-note">Threshold: 75% warning / 90% critical</div>
+        <div id="mMemNote" class="metric-note">Alerts at 75% warn / 90% crit</div>
       </div>
-      <div class="metric-card">
-        <div class="metric-label">Store Page Latency</div>
+      <div class="metric-card glass-card">
+        <div class="metric-label">Shopper Load Speed</div>
         <div id="mLat" class="metric-val">-- ms</div>
-        <div id="mLatNote" class="metric-note">SLO target &lt; 800 ms</div>
+        <div id="mLatNote" class="metric-note">Goal: fast under 800 ms</div>
       </div>
-      <div class="metric-card">
-        <div class="metric-label">Storefront State</div>
+      <div class="metric-card glass-card">
+        <div class="metric-label">Current Shop Status</div>
         <div id="mState" class="metric-val" style="font-size:18px;">--</div>
         <div id="mReqErr" class="metric-note">Requests: 0 · Errors: 0</div>
       </div>
-      <div class="metric-card">
-        <div class="metric-label">Sentinel Active Incident</div>
-        <div id="mInc" class="metric-val" style="font-size:15px;">None (Healthy)</div>
-        <div id="mIncAction" class="metric-note">Ready</div>
+      <div class="metric-card glass-card">
+        <div class="metric-label">Active Sentinel Alert</div>
+        <div id="mInc" class="metric-val" style="font-size:15px;">None (All Clear)</div>
+        <div id="mIncAction" class="metric-note">Watching every second</div>
       </div>
     </div>
 
     <div class="grid-2">
       <!-- Resource Sliders -->
-      <div class="panel">
+      <div class="panel glass-card">
         <div class="panel-title">
-          <h2>Resource &amp; Performance Sliders</h2>
-          <span style="font-size:11.5px; color:var(--muted)">Pushes straight to Nuvé /metrics</span>
+          <h2>Processor, Memory &amp; Speed Sliders</h2>
+          <span style="font-size:11.5px; color:var(--muted)">Updates live Nuvé. server</span>
         </div>
 
         <div class="slider-row">
           <div class="slider-top">
-            <span><strong>CPU Usage</strong> (Sustained 3+ polls triggers Sentinel)</span>
+            <span><strong>Server Processor (CPU)</strong></span>
             <span id="cpuLabel" class="slider-num">0%</span>
           </div>
           <input id="cpuSlider" type="range" min="0" max="100" step="1" value="0" />
           <div class="presets">
-            <button type="button" class="pill" data-cpu="0">Baseline (Auto)</button>
-            <button type="button" class="pill" data-cpu="45">Moderate (45%)</button>
-            <button type="button" class="pill" data-cpu="84">Warning (84%)</button>
+            <button type="button" class="pill" data-cpu="0">Calm (Auto)</button>
+            <button type="button" class="pill" data-cpu="45">Busy (45%)</button>
+            <button type="button" class="pill" data-cpu="84">High Warning (84%)</button>
             <button type="button" class="pill" data-cpu="96">Critical Spike (96%)</button>
           </div>
         </div>
 
         <div class="slider-row">
           <div class="slider-top">
-            <span><strong>Memory Pressure</strong> (RSS allocation)</span>
+            <span><strong>Server Memory (RAM)</strong></span>
             <span id="memLabel" class="slider-num">12%</span>
           </div>
           <input id="memSlider" type="range" min="12" max="96" step="1" value="12" />
-          <div class="presets">
-            <button type="button" class="pill" data-mem="12">Baseline (12%)</button>
+          <div className="presets" class="presets">
+            <button type="button" class="pill" data-mem="12">Calm (12%)</button>
             <button type="button" class="pill" data-mem="65">Normal Load (65%)</button>
-            <button type="button" class="pill" data-mem="80">Warning (80%)</button>
-            <button type="button" class="pill" data-mem="92">Critical OOM Risk (92%)</button>
+            <button type="button" class="pill" data-mem="80">Running Tight (80%)</button>
+            <button type="button" class="pill" data-mem="92">Crash Risk (92%)</button>
           </div>
         </div>
 
         <div class="slider-row" style="margin-bottom:0;">
           <div class="slider-top">
-            <span><strong>Page Load Delay</strong> (Added HTTP Latency)</span>
+            <span><strong>Shopper Load Delay</strong></span>
             <span id="latLabel" class="slider-num">0 ms</span>
           </div>
           <input id="latSlider" type="range" min="0" max="4000" step="100" value="0" />
           <div class="presets">
-            <button type="button" class="pill" data-lat="0">Fast (0 ms)</button>
-            <button type="button" class="pill" data-lat="1200">Slow (1.2 s)</button>
-            <button type="button" class="pill" data-lat="2400">Degraded (2.4 s)</button>
-            <button type="button" class="pill" data-lat="3600">Near Timeout (3.6 s)</button>
+            <button type="button" class="pill" data-lat="0">Instant (0 ms)</button>
+            <button type="button" class="pill" data-lat="1200">Sluggish (1.2 s)</button>
+            <button type="button" class="pill" data-lat="2400">Very Slow (2.4 s)</button>
+            <button type="button" class="pill" data-lat="3600">Freezing (3.6 s)</button>
           </div>
         </div>
       </div>
 
       <!-- Scenario Presets & Presentation Controls -->
-      <div class="panel">
+      <div class="panel glass-card">
         <div class="panel-title">
-          <h2>Outage Scenarios &amp; Judge Controls</h2>
-          <span style="font-size:11.5px; color:var(--muted)">One-click fault triggers</span>
+          <h2>1-Click Failure Tests &amp; Auto-Fix</h2>
+          <span style="font-size:11.5px; color:var(--muted)">Built for live judge demos</span>
         </div>
 
         <div class="fault-grid">
-          <button id="btnLeak" type="button" class="btn btn-warn">Start Gradual Memory Leak</button>
-          <button id="btnSlow" type="button" class="btn btn-warn">Slow Mode (+2.2s)</button>
-          <button id="btnBadDeploy" type="button" class="btn btn-warn">Bad Deploy v1.1-slow</button>
-          <button id="btnStuck" type="button" class="btn btn-crit">504 Freeze / Timeout</button>
+          <button id="btnLeak" type="button" class="btn btn-warn">Start Memory Leak</button>
+          <button id="btnSlow" type="button" class="btn btn-warn">Make Store Slow (+2.2s)</button>
+          <button id="btnBadDeploy" type="button" class="btn btn-warn">Bad Update (Rollback Trap)</button>
+          <button id="btnStuck" type="button" class="btn btn-crit">504 Freeze / Stuck</button>
           <button id="btnCrash" type="button" class="btn btn-crit">503 Store Crash</button>
-          <button id="btnFixInc" type="button" class="btn btn-primary" disabled>Fix Active Incident</button>
+          <button id="btnFixInc" type="button" class="btn btn-primary" disabled>Fix Active Problem</button>
         </div>
 
         <div class="switch-row">
           <div>
-            <div style="font-size:13px; font-weight:600;">Background Auto-Fault Scheduler</div>
+            <div style="font-size:13px; font-weight:700;">Background Auto-Fault Scheduler</div>
             <div style="font-size:11.5px; color:var(--muted);">
-              Turn OFF when presenting live to judges so faults happen only when you trigger them.
+              Turn OFF during your judge pitch so failures happen only when you click or slide.
             </div>
           </div>
           <button id="btnAutoFault" type="button" class="btn">Auto-Fault: --</button>
         </div>
 
         <div style="margin-top:14px;">
-          <div style="font-size:12px; color:var(--muted); margin-bottom:6px;">Control Event Log</div>
-          <div id="logBox" class="log-box">Ready. Adjust sliders or trigger scenarios above.</div>
+          <div style="font-size:12px; color:var(--muted); margin-bottom:6px; font-weight:600;">Live Action Log</div>
+          <div id="logBox" class="log-box">Ready. Slide CPU / Memory / Speed or click any test above.</div>
         </div>
       </div>
     </div>
@@ -387,6 +430,12 @@
   <script>
     const RENDER_URL = "https://trivora-sentinel.onrender.com";
     const LOCAL_URL = "http://127.0.0.1:8000";
+    const THEMES = [
+      { id: "velvet", label: "Sky Silk" },
+      { id: "cosmos", label: "Violet Glow" },
+      { id: "oceanic", label: "Aqua Breeze" },
+      { id: "obsidian", label: "Sunrise Rose" },
+    ];
 
     const sentinelInput = document.getElementById("sentinelUrl");
     const tokenInput = document.getElementById("demoToken");
@@ -397,12 +446,29 @@
     const memLabel = document.getElementById("memLabel");
     const latLabel = document.getElementById("latLabel");
     const logBox = document.getElementById("logBox");
+    const themeBtn = document.getElementById("btnThemeCycle");
 
     let currentActiveIncident = null;
     let currentAutoFault = null;
     let isDragging = false;
+    let currentTheme = localStorage.getItem("sentinel_bg_theme") || "velvet";
+
+    function applyTheme(id) {
+      const found = THEMES.find((t) => t.id === id) || THEMES[0];
+      currentTheme = found.id;
+      document.body.className = `theme-${found.id}`;
+      themeBtn.textContent = found.label;
+      localStorage.setItem("sentinel_bg_theme", found.id);
+    }
+
+    themeBtn.onclick = () => {
+      const idx = THEMES.findIndex((t) => t.id === currentTheme);
+      const next = THEMES[(idx + 1) % THEMES.length];
+      applyTheme(next.id);
+    };
 
     function initConnection() {
+      applyTheme(currentTheme);
       const savedUrl = localStorage.getItem("judge_sentinel_url");
       const savedTok = localStorage.getItem("sentinel_demo_token") || sessionStorage.getItem("sentinel_demo_token") || "";
       if (savedUrl) {
@@ -450,7 +516,7 @@
           return;
         }
         const data = await res.json();
-        addLog(`${note} -> CPU=${data.victim.cpu_pct}% Mem=${data.victim.mem_pct}% Latency=${data.victim.p95_latency_ms}ms`);
+        addLog(`${note} -> CPU=${data.victim.cpu_pct}% RAM=${data.victim.mem_pct}% Speed=${data.victim.p95_latency_ms}ms`);
         await refreshState();
       } catch (e) {
         addLog(`Request failed: ${e.message}`);
@@ -473,7 +539,7 @@
         document.getElementById("mCpu").textContent = `${cpu}%`;
         document.getElementById("mCpu").style.color = cpu >= 90 ? "var(--crit)" : cpu >= 80 ? "var(--warn)" : "var(--ok)";
         document.getElementById("mMem").textContent = `${mem}%`;
-        document.getElementById("mMem").style.color = mem >= 90 ? "var(--crit)" : mem >= 75 ? "var(--warn)" : "var(--info)";
+        document.getElementById("mMem").style.color = mem >= 90 ? "var(--crit)" : mem >= 75 ? "var(--warn)" : "#bae6fd";
         document.getElementById("mLat").textContent = `${lat} ms`;
         document.getElementById("mLat").style.color = lat >= 1500 ? "var(--crit)" : lat >= 800 ? "var(--warn)" : "var(--ok)";
 
@@ -482,9 +548,9 @@
         if (v.stuck) stateLabels.push("504 Stuck");
         if (v.slow) stateLabels.push("Slow");
         if (v.leak_active) stateLabels.push("Leak");
-        if (Number(v.deploy_slow_ms || 0) > 0) stateLabels.push(`Deploy v${v.deploy_version}`);
-        if (Number(v.cpu_target_pct || 0) >= 80) stateLabels.push("CPU Spike");
-        document.getElementById("mState").textContent = stateLabels.length ? stateLabels.join(" + ") : "Healthy (200 OK)";
+        if (Number(v.deploy_slow_ms || 0) > 0) stateLabels.push(`Update v${v.deploy_version}`);
+        if (Number(v.cpu_target_pct || 0) >= 80) stateLabels.push("High CPU");
+        document.getElementById("mState").textContent = stateLabels.length ? stateLabels.join(" + ") : "Open & Healthy";
         document.getElementById("mState").style.color = stateLabels.length ? "var(--warn)" : "var(--ok)";
         document.getElementById("mReqErr").textContent = `Requests: ${v.requests ?? v.request_count ?? 0} · Errors: ${v.errors ?? v.error_count ?? 0}`;
 
@@ -494,12 +560,12 @@
         if (currentActiveIncident) {
           incEl.textContent = `${currentActiveIncident.status}: ${currentActiveIncident.title.split("—")[0].trim()}`;
           incEl.style.color = currentActiveIncident.severity === "Critical" ? "var(--crit)" : "var(--warn)";
-          document.getElementById("mIncAction").textContent = `ID ${currentActiveIncident.id}`;
+          document.getElementById("mIncAction").textContent = `Alert ID ${currentActiveIncident.id}`;
           fixBtn.disabled = !["Awaiting Approval", "Analyzing", "Escalated"].includes(currentActiveIncident.status);
         } else {
-          incEl.textContent = "None (Healthy)";
+          incEl.textContent = "None (All Clear)";
           incEl.style.color = "var(--ok)";
-          document.getElementById("mIncAction").textContent = "No active incident";
+          document.getElementById("mIncAction").textContent = "No open alert";
           fixBtn.disabled = true;
         }
 
@@ -574,7 +640,7 @@
     });
     latSlider.addEventListener("change", () => {
       isDragging = false;
-      sendControl({ latency_ms: Number(latSlider.value) }, `Set Latency = ${latSlider.value} ms`);
+      sendControl({ latency_ms: Number(latSlider.value) }, `Set Delay = ${latSlider.value} ms`);
     });
 
     document.querySelectorAll("[data-cpu]").forEach((b) => {
@@ -598,14 +664,14 @@
         const val = Number(b.getAttribute("data-lat"));
         latSlider.value = val;
         latLabel.textContent = `${val} ms`;
-        sendControl({ latency_ms: val }, `Preset Latency = ${val} ms`);
+        sendControl({ latency_ms: val }, `Preset Delay = ${val} ms`);
       };
     });
 
-    document.getElementById("btnResetAll").onclick = () => sendControl({ reset: true }, "Restored Store Healthy (Reset All)");
+    document.getElementById("btnResetAll").onclick = () => sendControl({ reset: true }, "Restored Store Healthy (All Clear)");
     document.getElementById("btnLeak").onclick = () => sendControl({ leak: true }, "Started gradual memory leak");
     document.getElementById("btnSlow").onclick = () => sendControl({ slow: true }, "Activated Slow Mode (+2.2s)");
-    document.getElementById("btnBadDeploy").onclick = () => sendControl({ bad_deploy: true }, "Activated Bad Deploy v1.1-slow");
+    document.getElementById("btnBadDeploy").onclick = () => sendControl({ bad_deploy: true }, "Activated Bad Update v1.1-slow");
     document.getElementById("btnStuck").onclick = () => sendControl({ stuck: true }, "Activated 504 Freeze / Timeout");
     document.getElementById("btnCrash").onclick = () => sendControl({ crashed: true }, "Activated 503 Crash");
     document.getElementById("btnAutoFault").onclick = () => {
@@ -627,7 +693,7 @@
           addLog(`Fix failed (${res.status}): ${await res.text()}`);
           return;
         }
-        addLog(`Triggered Fix (${act}) on incident ${currentActiveIncident.id}`);
+        addLog(`Triggered Fix (${act}) on alert ${currentActiveIncident.id}`);
         await refreshState();
       } catch (e) {
         addLog(`Fix failed: ${e.message}`);

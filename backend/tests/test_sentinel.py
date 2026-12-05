@@ -650,7 +650,7 @@ def test_detector_cpu_saturation_and_judge_control(monkeypatch):
         with TestClient(main.app) as client:
             r = client.get("/control")
             assert r.status_code == 200
-            assert "Judge Telemetry" in r.text
+            assert "Trivora Sentinel" in r.text and "cpuSlider" in r.text
     finally:
         object.__setattr__(settings, "demo_token", prev_tok)
 
