@@ -99,6 +99,7 @@ export interface Incident {
   status:
     | "Active"
     | "Analyzing"
+    | "Predicted"
     | "Awaiting Approval"
     | "Remediating"
     | "Verifying"

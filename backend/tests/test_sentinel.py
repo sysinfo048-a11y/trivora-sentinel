@@ -473,6 +473,32 @@ def test_store_logs_requires_token_and_redacts():
         store_app.ADMIN_TOKEN = prev_tok
 
 
+def test_predictive_warning_fires_without_action(monkeypatch):
+    import collector  # noqa: E402
+    import ui_adapter  # noqa: E402
+
+    # Positive upward trend below mem_warn_pct=75, projected to cross 75% within 5m
+    samples = [
+        {"ts": 100.0, "mem_pct": 50.0, "latency_ms": 18.0},
+        {"ts": 110.0, "mem_pct": 52.0, "latency_ms": 19.0},
+        {"ts": 120.0, "mem_pct": 54.0, "latency_ms": 20.0},
+        {"ts": 130.0, "mem_pct": 56.0, "latency_ms": 20.0},
+    ]
+    out = detector.evaluate(samples)
+    assert out is not None
+    assert out["type"] == "predictive_warning"
+    assert out["severity"] == "info"
+
+    inc = collector._open_predictive_incident(out, {"status_code": 200, "ok": True, "latency_ms": 20.0}, {"mem_pct": 56.0}, [])
+    assert inc is not None
+    assert inc["status"] == "predicted"
+    view = ui_adapter._incident(inc)
+    assert view.status == "Predicted"
+    assert view.recommendedActions == []
+    assert rca._fallback("predictive_warning", out["evidence"])["candidates"] == []
+
+
+
 def test_detector_predictive_warning_below_threshold():
     # Steady climb: 66% -> 70.5% over 6s (~45%/min), still below the 75% warn line.
     samples = [{"ts": float(i * 2), "mem_pct": 60.0 + i * 1.5, "latency_ms": 20.0} for i in range(8)]

@@ -13,3 +13,16 @@ Trivora Sentinel operates as two FastAPI services communicating over HTTP with a
    - **Ledger (`backend/db.py`):** Persists `samples`, `incidents`, `evidence` (`ev-0001`, ...), and `audit_events` in SQLite (`backend/sentinel.db`).
    - **Evidence-Bound RCA (`backend/rca.py`):** Sanitizes server logs via `backend/sanitizer.py`, sends indexed `ev-*` evidence records to Gemini (or `REPLAY_MODE=1` / deterministic fallback), validates every cited `ev-*` ID, caps ungrounded diagnoses at `<= 0.5`, and emits ranked candidates.
    - **Safeguarded Execution & Verification (`backend/executor.py`, `backend/lifecycle.py`, `backend/verifier.py`):** Enforces `SENTINEL_KILL_SWITCH`, risk-based human approval (`medium`/`high` risk), cross-platform `psutil` process restarts, `deploy.json` rollbacks, and 3-pass SLO verification (`/health` 200, `/api/products` > 0 items & `< 800 ms`, memory `< 75%`).
+
+## Cost and impact metrics
+
+`GET /api/stats` reports `downtime_avoided_s` and `cost_per_incident_usd` alongside the recovery counters.
+
+- `downtime_avoided_s` = sum over recovered incidents of `manual_mttr_baseline_s - actual_mttr_s`, floored at zero.
+- `manual_mttr_baseline_s` is an **assumption**, configured by `MANUAL_MTTR_BASELINE_S` (default `1800`, i.e. 30 minutes of manual triage + fix + verify). It represents a typical human on-call response and is not measured by the Sentinel.
+- `cost_per_incident_usd` = total recorded LLM cost (`tokens_in`/`tokens_out` × configured per-1M pricing) divided by the number of incidents. When `LLM_INPUT_COST_PER_1M` / `LLM_OUTPUT_COST_PER_1M` are left at `0.0`, this reports the metered token volume at zero cost.
+
+## Predictive advisory
+
+`detector.evaluate` also emits `predictive_warning` when the memory growth trend is positive and projected to cross the warn threshold within five minutes while the hard threshold is not yet met. The collector stores this as an advisory `arming` incident: it appears on the dashboard and in the ledger, but it produces no remediation candidate and never triggers an action.
+

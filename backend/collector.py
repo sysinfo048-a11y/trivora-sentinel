@@ -330,22 +330,45 @@ def _open_predictive_incident(
 ) -> dict | None:
     """Create an advisory-only predictive incident. No diagnosis, no remediation."""
     corr_key = f"{settings.service_id}:predictive_warning"
-    for existing in db.active_incidents():
-        if (existing.get("correlation_key") or "").split("#", 1)[0] == corr_key:
+    for existing in db.list_incidents(20):
+        if (existing.get("correlation_key") or "").split("#", 1)[0] == corr_key and existing["status"] in ("predicted", "arming", "detected"):
             db.append_action(
                 existing["id"],
                 {"ts": time.time(), "step": "recurrence", "detail": anomaly["evidence"].get("reason", "trend continued")},
             )
+            _record_incident_evidence(existing["id"], probe, metrics, logs)
             return existing
     if len(db.active_incidents()) >= 3:
+        db.add_audit_event(
+            actor="collector",
+            ip="",
+            action="open_incident",
+            target=corr_key,
+            decision="denied",
+            reason="Active incident cap (3) reached",
+        )
         return None
-    inc = db.create_incident(settings.service_id, anomaly, status="arming", correlation_key=corr_key)
+    reason = anomaly["evidence"].get("reason", "projected threshold crossing")
+    inc = db.create_incident(settings.service_id, anomaly, status="predicted", correlation_key=corr_key)
+    db.update_incident(
+        inc["id"],
+        root_cause=reason,
+        confidence=0.78,
+        recommendation={
+            "action": "",
+            "risk": "low",
+            "reason": "Early predictive warning only — observe trend before remediation.",
+            "candidates": [],
+            "source": "predictive",
+            "evidence": [reason],
+        },
+    )
     db.append_action(
         inc["id"],
-        {"ts": time.time(), "step": "predict", "detail": anomaly["evidence"].get("reason", "projected threshold crossing")},
+        {"ts": time.time(), "step": "predict", "detail": reason},
     )
     _record_incident_evidence(inc["id"], probe, metrics, logs)
-    return inc
+    return db.get_incident(inc["id"])
 
 
 async def poll_once() -> dict | None:

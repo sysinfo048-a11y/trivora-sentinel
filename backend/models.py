@@ -15,6 +15,7 @@ NodeStatus = Literal["Healthy", "Warning", "Critical", "Healing"]
 IncidentStatus = Literal[
     "Active",
     "Analyzing",
+    "Predicted",
     "Awaiting Approval",
     "Remediating",
     "Verifying",

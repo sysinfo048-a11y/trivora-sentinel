@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -15,6 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 import type { Incident, ServiceNode } from "../types";
+import { api } from "../api";
 
 interface Props {
   incident: Incident | null;
@@ -42,6 +43,26 @@ export const IncidentDrawer: React.FC<Props> = ({
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedEvId, setSelectedEvId] = useState<string | null>(null);
+  const [similarInfo, setSimilarInfo] = useState<{
+    count: number;
+    lastFinalAction?: string | null;
+    medianMttrSec?: number | null;
+  } | null>(null);
+
+  useEffect(() => {
+    setSimilarInfo(null);
+    if (!incident?.id) return;
+    let alive = true;
+    api
+      .getSimilarIncidents(incident.id)
+      .then((res) => {
+        if (alive) setSimilarInfo(res);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [incident?.id]);
 
   if (!incident && !server) return null;
 
@@ -190,6 +211,13 @@ export const IncidentDrawer: React.FC<Props> = ({
                 <p className="text-[12.5px] text-zinc-200 leading-relaxed">
                   {incident.rootCauseSummary}
                 </p>
+                {similarInfo && similarInfo.count > 0 && (
+                  <div className="text-[11px] text-zinc-400 tabular-nums">
+                    Seen {similarInfo.count}× before · last fix{" "}
+                    <span className="font-mono text-zinc-200">{similarInfo.lastFinalAction || "n/a"}</span> · median{" "}
+                    {similarInfo.medianMttrSec ?? "—"}s
+                  </div>
+                )}
                 {incident.evidenceItems && incident.evidenceItems.length > 0 && (
                   <div className="space-y-1.5 pt-1">
                     <div className="flex flex-wrap items-center gap-1.5">

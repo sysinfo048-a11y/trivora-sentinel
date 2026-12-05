@@ -35,6 +35,8 @@ CRITIQUE_SYSTEM = (
 
 
 def default_candidates(incident_type: str) -> list[dict]:
+    if incident_type == "predictive_warning":
+        return []
     if incident_type == "bad_deploy":
         return [
             {
@@ -360,6 +362,29 @@ def _fallback(incident_type: str, evidence: dict, evidence_items: list[dict] | N
     items = evidence_items or []
     ev_ids = [it["id"] for it in items[:4]]
     unsupported = False
+
+    if incident_type == "predictive_warning":
+        rc = str(
+            evidence.get("reason")
+            or f"Memory at {mem}% is trending upward and projected to cross warning threshold within 5 min."
+        )
+        return {
+            "root_cause": rc,
+            "confidence": 0.78,
+            "evidence_ids": ev_ids,
+            "unsupported": False,
+            "evidence": [rc],
+            "candidates": [],
+            "action": "",
+            "risk": "low",
+            "reason": "Early predictive warning only; monitoring trend without triggering remediation.",
+            "alternative": "Monitor RSS trend and inspect heap if growth continues.",
+            "double_check": "Confirmed: upward memory trend projected to breach threshold within 5m.",
+            "tokens_in": 0,
+            "tokens_out": 0,
+            "cost_usd": 0.0,
+            "source": "rule_fallback",
+        }
 
     if incident_type == "bad_deploy":
         rc = (

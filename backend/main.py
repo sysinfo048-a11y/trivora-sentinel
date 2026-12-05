@@ -201,6 +201,43 @@ def incident(iid: str) -> Incident:
     return ui_adapter._incident(_incident_or_404(iid))
 
 
+@app.get("/api/incidents/{iid}/similar")
+def similar_incidents(iid: str) -> dict:
+    import statistics
+
+    target = _incident_or_404(iid)
+    target_type = target.get("type")
+    target_key = (target.get("correlation_key") or "").split("#", 1)[0]
+    history = [
+        i
+        for i in db.list_incidents(200)
+        if i["id"] != iid
+        and (
+            i.get("type") == target_type
+            or (target_key and (i.get("correlation_key") or "").split("#", 1)[0] == target_key)
+        )
+    ]
+    recovered = [i for i in history if i.get("status") == "recovered"]
+    last_action = None
+    if recovered:
+        last_rec = max(recovered, key=lambda x: x.get("updated_at") or x.get("created_at") or 0)
+        last_action = (last_rec.get("verification") or {}).get("final_action") or (
+            last_rec.get("recommendation") or {}
+        ).get("action")
+    mttrs = [
+        max(1.0, (i.get("resolved_at") or i["updated_at"]) - (i.get("detected_at") or i["created_at"]))
+        for i in recovered
+    ]
+    median_mttr = int(round(statistics.median(mttrs))) if mttrs else None
+    return {
+        "incidentId": iid,
+        "type": target_type,
+        "count": len(history),
+        "lastFinalAction": last_action,
+        "medianMttrSec": median_mttr,
+    }
+
+
 @app.post("/api/incidents/simulate", response_model=Incident, dependencies=[Depends(auth.require_demo_token)])
 async def simulate(req: SimulateFailureRequest) -> Incident:
     if req.scenario != "memory_leak":

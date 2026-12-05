@@ -143,6 +143,12 @@ export const api = {
     const { data } = await http.post<Incident>(`/incidents/${incidentId}/reanalyze`);
     return data;
   },
+  getSimilarIncidents: async (
+    incidentId: string
+  ): Promise<{ count: number; lastFinalAction?: string | null; medianMttrSec?: number | null }> => {
+    const { data } = await http.get(`/incidents/${incidentId}/similar`);
+    return data;
+  },
   saveApiKey: async (payload: {
     apiKey?: string;
     baseUrl?: string;

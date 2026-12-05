@@ -42,6 +42,7 @@ REGIONS = {
 }
 
 STATUS_MAP = {
+    "predicted": "Predicted",
     "arming": "Analyzing",
     "detected": "Analyzing",
     "diagnosed": "Awaiting Approval",
@@ -251,7 +252,7 @@ def _pipeline(inc: dict, status: str, rec: dict, verification: dict | None) -> l
 
 
 def _action(inc: dict, status: str, rec: dict, actions: list[dict]) -> list[RemediationAction]:
-    if not rec:
+    if status == "predicted" or inc.get("type") == "predictive_warning" or not rec:
         return []
     cands = list(rec.get("candidates") or [])
     if not cands:
