@@ -1,6 +1,6 @@
-FROM node:22-alpine AS store-ui-builder
+FROM node:22-slim AS store-ui-builder
 WORKDIR /build
-COPY ecommerce-app/frontend/package.json ecommerce-app/frontend/pnpm-lock.yaml ./
+COPY ecommerce-app/frontend/package.json ecommerce-app/frontend/pnpm-lock.yaml ecommerce-app/frontend/pnpm-workspace.yaml ./
 RUN npm install -g pnpm@12 && pnpm install --frozen-lockfile
 COPY ecommerce-app/frontend/ ./
 RUN pnpm build
