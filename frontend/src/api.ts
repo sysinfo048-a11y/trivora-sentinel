@@ -11,6 +11,7 @@ export const BASIC_AUTH_STORAGE_KEY = "sentinel_basic_auth";
 
 export function getDemoToken(): string {
   return (
+    localStorage.getItem(DEMO_TOKEN_STORAGE_KEY) ||
     sessionStorage.getItem(DEMO_TOKEN_STORAGE_KEY) ||
     (import.meta.env.VITE_DEMO_TOKEN as string | undefined) ||
     ""
@@ -19,20 +20,25 @@ export function getDemoToken(): string {
 
 export function setDemoToken(tok: string): void {
   if (tok.trim()) {
+    localStorage.setItem(DEMO_TOKEN_STORAGE_KEY, tok.trim());
     sessionStorage.setItem(DEMO_TOKEN_STORAGE_KEY, tok.trim());
   } else {
+    localStorage.removeItem(DEMO_TOKEN_STORAGE_KEY);
     sessionStorage.removeItem(DEMO_TOKEN_STORAGE_KEY);
   }
 }
 
 export function getBasicAuth(): string {
-  return sessionStorage.getItem(BASIC_AUTH_STORAGE_KEY) || "";
+  return localStorage.getItem(BASIC_AUTH_STORAGE_KEY) || sessionStorage.getItem(BASIC_AUTH_STORAGE_KEY) || "";
 }
 
 export function setBasicAuth(user: string, pass: string): void {
   if (user.trim() && pass) {
-    sessionStorage.setItem(BASIC_AUTH_STORAGE_KEY, btoa(`${user.trim()}:${pass}`));
+    const encoded = btoa(`${user.trim()}:${pass}`);
+    localStorage.setItem(BASIC_AUTH_STORAGE_KEY, encoded);
+    sessionStorage.setItem(BASIC_AUTH_STORAGE_KEY, encoded);
   } else {
+    localStorage.removeItem(BASIC_AUTH_STORAGE_KEY);
     sessionStorage.removeItem(BASIC_AUTH_STORAGE_KEY);
   }
 }

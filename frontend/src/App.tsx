@@ -127,6 +127,18 @@ export function App() {
   const [needsBasicAuth, setNeedsBasicAuth] = useState<boolean>(false);
   const [basicUser, setBasicUser] = useState<string>("operator");
   const [basicPass, setBasicPass] = useState<string>("");
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const handleActionError = useCallback((err: any) => {
+    const status = err?.response?.status;
+    const detail = err?.response?.data?.detail || err?.message || "Action failed";
+    if (status === 401) {
+      setShowTokenPrompt(true);
+      return;
+    }
+    setActionError(String(detail));
+    window.setTimeout(() => setActionError(null), 7000);
+  }, []);
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -155,9 +167,6 @@ export function App() {
         if (cfg.storeUrl) setStoreUrl(cfg.storeUrl);
         setKillSwitch(Boolean(cfg.killSwitch));
         setReplayMode(Boolean(cfg.replayMode));
-        if (cfg.demoAuthRequired && !getDemoToken()) {
-          setShowTokenPrompt(true);
-        }
       })
       .catch(() => {});
   }, [loadDashboard]);
@@ -199,12 +208,15 @@ export function App() {
 
   const handleSimulateLeak = async (scenario: ScenarioType = "memory_leak") => {
     setSimulating(true);
+    setActionError(null);
     try {
       const inc = await api.simulateFailure({ scenario });
       await loadDashboard();
       setShowSimModal(false);
       setDrawerIncidentId(inc.id);
       setDrawerServerId(inc.serviceId);
+    } catch (err) {
+      handleActionError(err);
     } finally {
       setSimulating(false);
     }
@@ -212,10 +224,13 @@ export function App() {
 
   const handleCrashTargetSite = async () => {
     setSimulating(true);
+    setActionError(null);
     try {
       await api.demoCrash();
       await loadDashboard();
       setShowSimModal(false);
+    } catch (err) {
+      handleActionError(err);
     } finally {
       setSimulating(false);
     }
@@ -223,10 +238,13 @@ export function App() {
 
   const handleSlowTargetSite = async () => {
     setSimulating(true);
+    setActionError(null);
     try {
       await api.demoSlow();
       await loadDashboard();
       setShowSimModal(false);
+    } catch (err) {
+      handleActionError(err);
     } finally {
       setSimulating(false);
     }
@@ -234,10 +252,13 @@ export function App() {
 
   const handleStuckTargetSite = async () => {
     setSimulating(true);
+    setActionError(null);
     try {
       await api.demoStuck();
       await loadDashboard();
       setShowSimModal(false);
+    } catch (err) {
+      handleActionError(err);
     } finally {
       setSimulating(false);
     }
@@ -245,10 +266,13 @@ export function App() {
 
   const handleKillTargetSite = async () => {
     setSimulating(true);
+    setActionError(null);
     try {
       await api.demoKill();
       await loadDashboard();
       setShowSimModal(false);
+    } catch (err) {
+      handleActionError(err);
     } finally {
       setSimulating(false);
     }
@@ -256,10 +280,13 @@ export function App() {
 
   const handleBadDeployTargetSite = async () => {
     setSimulating(true);
+    setActionError(null);
     try {
       await api.demoBadDeploy();
       await loadDashboard();
       setShowSimModal(false);
+    } catch (err) {
+      handleActionError(err);
     } finally {
       setSimulating(false);
     }
@@ -269,17 +296,20 @@ export function App() {
     try {
       const res = await api.toggleKillSwitch(!killSwitch);
       setKillSwitch(res.killSwitch);
-    } catch {
-      setShowTokenPrompt(true);
+    } catch (err) {
+      handleActionError(err);
     }
   };
 
   const handleRoulette = async () => {
     setSimulating(true);
+    setActionError(null);
     try {
       await api.demoRoulette();
       await loadDashboard();
       setShowSimModal(false);
+    } catch (err) {
+      handleActionError(err);
     } finally {
       setSimulating(false);
     }
@@ -290,18 +320,31 @@ export function App() {
     actionId: string,
     approvedByHuman: boolean
   ) => {
-    await api.remediateIncident(incidentId, { actionId, approvedByHuman });
-    await loadDashboard();
+    try {
+      await api.remediateIncident(incidentId, { actionId, approvedByHuman });
+      await loadDashboard();
+    } catch (err) {
+      handleActionError(err);
+      throw err;
+    }
   };
 
   const handleReject = async (incidentId: string) => {
-    await api.rejectIncident(incidentId);
-    await loadDashboard();
+    try {
+      await api.rejectIncident(incidentId);
+      await loadDashboard();
+    } catch (err) {
+      handleActionError(err);
+    }
   };
 
   const handleUpdateSettings = async (patch: Partial<SystemSettings>) => {
-    await api.updateSettings(patch);
-    await loadDashboard();
+    try {
+      await api.updateSettings(patch);
+      await loadDashboard();
+    } catch (err) {
+      handleActionError(err);
+    }
   };
 
   const handleExportReport = () => {
@@ -1682,6 +1725,19 @@ export function App() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {actionError && (
+        <div className="fixed bottom-4 left-4 z-50 max-w-md px-4 py-3 rounded-lg bg-red-950/95 border border-red-500/50 text-red-100 text-xs shadow-2xl flex items-center justify-between gap-3">
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="text-red-300 hover:text-white font-bold cursor-pointer"
+          >
+            ✕
+          </button>
         </div>
       )}
 

@@ -53,12 +53,14 @@ def validate_llm_base_url(url: str) -> str:
 
 
 class BasicAuthMiddleware(BaseHTTPMiddleware):
-    """Enforce HTTP Basic Auth on all non-health routes when DASH_PASS is configured."""
+    """Enforce HTTP Basic Auth on sensitive raw-log proxy routes when DASH_PASS is configured."""
 
     async def dispatch(self, request: Request, call_next) -> Response:
         if not settings.dash_pass:
             return await call_next(request)
-        if request.url.path in ("/health", "/api/health"):
+        path = request.url.path
+        # Protect sensitive raw log endpoints; keep dashboard UI and mutating actions (protected by X-Demo-Token) accessible without repeated browser popups
+        if not path.endswith("/logs"):
             return await call_next(request)
 
         auth_hdr = request.headers.get("Authorization", "")

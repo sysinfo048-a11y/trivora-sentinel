@@ -468,7 +468,16 @@ async def demo_stuck() -> dict:
 
 
 @app.post("/api/demo/kill", dependencies=[Depends(auth.require_demo_token)])
-def demo_kill() -> dict:
+async def demo_kill() -> dict:
+    from urllib.parse import urlparse
+
+    host = (urlparse(settings.victim_url).hostname or "").lower()
+    if host not in ("127.0.0.1", "localhost", "::1", ""):
+        try:
+            data = await victim_client.admin_crash()
+            return {"ok": True, "remote_crash": True, "victim": data}
+        except Exception as e:
+            raise HTTPException(502, f"victim unreachable: {e}") from e
     killed = executor._terminate_port_pid(executor._target_port())
     return {"ok": True, "killed": killed}
 
@@ -512,7 +521,7 @@ async def demo_roulette() -> dict:
     elif choice == "bad-deploy":
         await victim_client.admin_deploy(slow_ms=2000, version="1.1-slow")
     else:
-        demo_kill()
+        await demo_kill()
     return {"ok": True, "selected": choice}
 
 

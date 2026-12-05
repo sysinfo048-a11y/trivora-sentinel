@@ -391,8 +391,8 @@ async def poll_once() -> dict | None:
         err_msg = str(probe_res.get("error") or f"HTTP {probe_res.get('status_code')} from storefront probe")
         db.set_meta("last_error", err_msg)
         down_sample = {
-            "mem_pct": float((metrics_res or {}).get("mem_pct") or 100.0),
-            "mem_mb": float((metrics_res or {}).get("mem_mb") or 512.0),
+            "mem_pct": float((metrics_res or {}).get("mem_pct") or (100.0 if probe_res.get("status_code") == 503 else 0.0)),
+            "mem_mb": float((metrics_res or {}).get("mem_mb") or 0.0),
             "cpu_pct": float((metrics_res or {}).get("cpu_pct") or 0.0),
             "latency_ms": float(probe_res.get("latency_ms") or 5000.0),
             "requests": int((metrics_res or {}).get("requests") or 0),
