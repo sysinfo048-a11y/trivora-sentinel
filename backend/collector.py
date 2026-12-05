@@ -18,6 +18,7 @@ _logs: list[str] = []
 _logs_at: float = 0.0
 _consecutive_down: int = 0
 _consecutive_slow: int = 0
+_consecutive_healthy: int = 0
 _probe_history: deque[float] = deque(maxlen=60)
 _diagnose_locks: dict[str, asyncio.Lock] = {}
 _bg_tasks: set[asyncio.Task] = set()
@@ -34,9 +35,10 @@ def cached_logs_age() -> float:
 
 
 def reset_counters() -> None:
-    global _consecutive_down, _consecutive_slow
+    global _consecutive_down, _consecutive_slow, _consecutive_healthy
     _consecutive_down = 0
     _consecutive_slow = 0
+    _consecutive_healthy = 0
     _probe_history.clear()
 
 
@@ -373,7 +375,7 @@ def _open_predictive_incident(
 
 async def poll_once() -> dict | None:
     """One probe-first poll cycle. Ignores synthetic booleans and measures real HTTP + OS health."""
-    global _consecutive_down, _consecutive_slow
+    global _consecutive_down, _consecutive_slow, _consecutive_healthy
 
     probe_res: dict | None = None
     metrics_res: dict | None = None
@@ -400,6 +402,7 @@ async def poll_once() -> dict | None:
     if metrics_res is None or not probe_res.get("ok"):
         _consecutive_down += 1
         _consecutive_slow = 0
+        _consecutive_healthy = 0
         raw_err = (
             f"{type(metrics_err).__name__}: {metrics_err}"
             if metrics_err is not None
@@ -518,6 +521,36 @@ async def poll_once() -> dict | None:
     for act_inc in db.active_incidents():
         if act_inc["status"] == "detected" and not act_inc.get("recommendation"):
             _schedule_diagnose(act_inc["id"], act_inc["type"], act_inc.get("evidence") or {})
+
+    # Reconcile stale open alerts automatically if the target has been genuinely healthy for 3 consecutive polls
+    deploy_slow = int(metrics_res.get("deploy_slow_ms") or 0)
+    mem_pct_now = float(sample.get("mem_pct") or 0.0)
+    if not anomaly and _consecutive_slow == 0 and deploy_slow == 0 and probe_lat < 800.0 and mem_pct_now < runtime.mem_warn_pct:
+        _consecutive_healthy += 1
+        if _consecutive_healthy >= 3:
+            for open_inc in db.list_incidents(20):
+                if open_inc["status"] in ("arming", "detected", "diagnosed", "predicted"):
+                    now_ts = time.time()
+                    ver = {
+                        "recovered": True,
+                        "duration_s": round(max(1.0, now_ts - (open_inc.get("detected_at") or open_inc["created_at"])), 1),
+                        "before": {"mem_pct": open_inc.get("evidence", {}).get("mem_now_pct"), "latency_ms": open_inc.get("evidence", {}).get("latency_ms_now")},
+                        "after": {"mem_pct": round(mem_pct_now, 1), "latency_ms": round(probe_lat, 1), "cpu_pct": sample.get("cpu_pct")},
+                        "checks": [
+                            {"name": "/api/products 200", "observed": f"{probe_res.get('items_count', 0)} items", "threshold": "> 0 items", "passed": True},
+                            {"name": "Probe latency", "observed": f"{round(probe_lat, 1)} ms", "threshold": "< 800 ms", "passed": True},
+                            {"name": "Process memory", "observed": f"{round(mem_pct_now, 1)}%", "threshold": f"< {runtime.mem_warn_pct:.0f}%", "passed": True},
+                        ],
+                        "attempts": int((open_inc.get("verification") or {}).get("attempts") or 1),
+                        "final_action": "auto_recovered",
+                    }
+                    db.update_incident(open_inc["id"], status="recovered", resolved_at=now_ts, verification=ver)
+                    db.append_action(
+                        open_inc["id"],
+                        {"ts": now_ts, "step": "verify", "ok": True, "detail": "Storefront recovered cleanly across 3x consecutive healthy probes."},
+                    )
+    else:
+        _consecutive_healthy = 0
 
     return sample
 

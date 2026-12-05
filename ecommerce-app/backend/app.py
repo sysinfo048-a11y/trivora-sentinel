@@ -432,7 +432,8 @@ def health():
     rss_mb = _PROC.memory_info().rss / (1024 * 1024)
     mem_pct = (rss_mb / MEM_LIMIT_MB) * 100.0
     if runtime.crashed or runtime.stuck_mode or mem_pct >= 96.0:
-        return JSONResponse(status_code=503, content={"status": "down", "mem_pct": round(mem_pct, 1), "error": "Service Unavailable"})
+        # Return HTTP 200 with status="down" so Render liveness stays alive for Sentinel demo remediation while /api/products & / serve 503
+        return {"status": "down", "mem_pct": round(mem_pct, 1), "uptime_s": round(time.time() - runtime.started_at, 1), "error": "Service Unavailable"}
     return {"status": "ok", "mem_pct": round(mem_pct, 1), "uptime_s": round(time.time() - runtime.started_at, 1)}
 
 

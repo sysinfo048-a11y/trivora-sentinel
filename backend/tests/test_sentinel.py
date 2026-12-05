@@ -548,6 +548,38 @@ def test_demo_leak_aliases_demo_inject(monkeypatch):
         object.__setattr__(settings, "demo_token", prev_tok)
 
 
+def test_collector_reconciles_stale_alert_after_three_healthy_polls(monkeypatch):
+    import collector  # noqa: E402
+
+    collector.reset_counters()
+    monkeypatch.setattr(collector, "_schedule_diagnose", lambda *a, **k: None)
+    inc = db.create_incident(settings.service_id, {"type": "service_outage", "severity": "critical", "evidence": {}})
+    db.update_incident(inc["id"], status="diagnosed")
+
+    async def _ok_probe():
+        return {"ok": True, "status_code": 200, "items_count": 12, "latency_ms": 42.0}
+
+    async def _ok_metrics():
+        return {"mem_pct": 12.0, "mem_mb": 60.0, "cpu_pct": 2.0, "latency_ms": 40.0, "p95_latency_ms": 42.0, "requests": 10, "errors": 0, "deploy_slow_ms": 0, "deploy_version": "1.0"}
+
+    async def _ok_logs():
+        return {"lines": []}
+
+    monkeypatch.setattr(collector.victim_client, "probe_products", _ok_probe)
+    monkeypatch.setattr(collector.victim_client, "metrics", _ok_metrics)
+    monkeypatch.setattr(collector.victim_client, "logs", _ok_logs)
+
+    for _ in range(2):
+        asyncio.run(collector.poll_once())
+    assert db.get_incident(inc["id"])["status"] == "diagnosed"
+
+    asyncio.run(collector.poll_once())
+    done = db.get_incident(inc["id"])
+    assert done is not None and done["status"] == "recovered"
+    assert done["verification"]["final_action"] == "auto_recovered"
+
+
+
 
 
 def test_detector_predictive_warning_below_threshold():
