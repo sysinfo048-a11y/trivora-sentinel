@@ -2,11 +2,11 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://barbara-unnecessary-dietary-latitude.trycloudflare.com/api/$1"
+      "destination": "https://nuve-store-sucj.onrender.com/api/$1"
     },
     {
       "source": "/health",
-      "destination": "https://barbara-unnecessary-dietary-latitude.trycloudflare.com/health"
+      "destination": "https://nuve-store-sucj.onrender.com/health"
     },
     {
       "source": "/((?!assets/|images/|api/|health).*)",
