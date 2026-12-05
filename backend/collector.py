@@ -116,6 +116,10 @@ def _record_incident_evidence(
 
 
 def _schedule_diagnose(iid: str, incident_type: str, evidence: dict) -> None:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return
     lock = _diagnose_locks.setdefault(iid, asyncio.Lock())
     if lock.locked():
         return
@@ -192,6 +196,9 @@ async def diagnose(iid: str, incident_type: str, evidence: dict) -> None:
             )
 
 
+_SEVERITY_RANK = {"info": 1, "warning": 2, "critical": 3}
+
+
 def _open_correlated_incident(
     inc_type: str,
     severity: str,
@@ -204,9 +211,73 @@ def _open_correlated_incident(
 ) -> dict | None:
     corr_key = f"{settings.service_id}:{inc_type}"
     active_list = db.active_incidents()
+    exact_matches = [e for e in active_list if (e.get("correlation_key") or "").split("#", 1)[0] == corr_key]
+
+    if exact_matches:
+        # Check most recent matching active incident
+        existing = exact_matches[0]
+        if existing["status"] in ("diagnosed", "recovering"):
+            if len(active_list) >= 3:
+                db.add_audit_event(
+                    actor="collector",
+                    ip="",
+                    action="open_incident",
+                    target=corr_key,
+                    decision="denied",
+                    reason="Active incident cap (3) reached",
+                )
+                return None
+            # Open linked child incident instead of mutating an already diagnosed/recovering one
+            if any(
+                (x.get("correlation_key") or "").startswith(f"{corr_key}#")
+                and x["status"] not in ("diagnosed", "recovering")
+                for x in exact_matches
+            ):
+                child = next(
+                    x for x in exact_matches
+                    if (x.get("correlation_key") or "").startswith(f"{corr_key}#")
+                    and x["status"] not in ("diagnosed", "recovering")
+                )
+                db.append_action(child["id"], {"ts": time.time(), "step": "recurrence", "detail": detail})
+                _record_incident_evidence(child["id"], probe, metrics, logs, deploy_note=deploy_note)
+                if _SEVERITY_RANK.get(severity, 0) > _SEVERITY_RANK.get(child.get("severity", "info"), 0):
+                    db.update_incident(child["id"], severity=severity)
+                return db.get_incident(child["id"])
+
+            suffix = len(exact_matches) + 1
+            child_key = f"{corr_key}#{suffix}"
+            child_ev = {**evidence, "parent_incident_id": existing["id"]}
+            child = db.create_incident(
+                settings.service_id,
+                {"type": inc_type, "severity": severity, "evidence": child_ev},
+                correlation_key=child_key,
+            )
+            db.append_action(
+                child["id"],
+                {"ts": time.time(), "step": "detect", "detail": f"Linked child of {existing['id']}: {detail}"},
+            )
+            _record_incident_evidence(child["id"], probe, metrics, logs, deploy_note=deploy_note)
+            _schedule_diagnose(child["id"], inc_type, child_ev)
+            return child
+
+        # Accumulate recurrence evidence & escalate severity on active detected/arming incident
+        db.append_action(existing["id"], {"ts": time.time(), "step": "recurrence", "detail": detail})
+        _record_incident_evidence(existing["id"], probe, metrics, logs, deploy_note=deploy_note)
+        updates: dict = {}
+        if _SEVERITY_RANK.get(severity, 0) > _SEVERITY_RANK.get(existing.get("severity", "info"), 0):
+            updates["severity"] = severity
+        if existing["status"] == "arming":
+            updates["status"] = "detected"
+            updates["evidence"] = evidence
+            updates["correlation_key"] = corr_key
+        if updates:
+            db.update_incident(existing["id"], **updates)
+        if existing["status"] == "arming":
+            _schedule_diagnose(existing["id"], inc_type, evidence)
+        return db.get_incident(existing["id"])
+
+    # Also promote an arming memory_exhaustion placeholder if type matches
     for existing in active_list:
-        if existing.get("correlation_key") == corr_key:
-            return existing
         if existing["status"] == "arming" and inc_type == "memory_exhaustion":
             db.update_incident(
                 existing["id"],
@@ -218,9 +289,17 @@ def _open_correlated_incident(
             db.append_action(existing["id"], {"ts": time.time(), "step": "detect", "detail": detail})
             _record_incident_evidence(existing["id"], probe, metrics, logs, deploy_note=deploy_note)
             _schedule_diagnose(existing["id"], inc_type, evidence)
-            return existing
+            return db.get_incident(existing["id"])
 
     if len(active_list) >= 3:
+        db.add_audit_event(
+            actor="collector",
+            ip="",
+            action="open_incident",
+            target=corr_key,
+            decision="denied",
+            reason="Active incident cap (3) reached",
+        )
         return None
 
     inc = db.create_incident(
