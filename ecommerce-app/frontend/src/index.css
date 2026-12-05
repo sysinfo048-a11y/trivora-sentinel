@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: #ffffff;
+    color: #231710;
+  }
+
+  .font-display {
+    font-family: "Oswald", Impact, "Arial Narrow", sans-serif;
+    letter-spacing: -0.02em;
+    line-height: 0.94;
+  }
+}

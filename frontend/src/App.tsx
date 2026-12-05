@@ -1,0 +1,1253 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowUpDown,
+  BarChart3,
+  Bell,
+  BookOpen,
+  Bot,
+  ChevronDown,
+  ChevronsUpDown,
+  Clock,
+  Cpu,
+  Download,
+  ExternalLink,
+  FileText,
+  Globe,
+  HardDrive,
+  HelpCircle,
+  Home,
+  Layers,
+  Monitor,
+  Moon,
+  PanelLeft,
+  RefreshCw,
+  Search,
+  Server,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+  Wifi,
+  X,
+  Zap,
+} from "lucide-react";
+import { api } from "./api";
+import { IncidentDrawer } from "./components/IncidentDrawer";
+import { OutageAlertModal } from "./components/OutageAlertModal";
+import { ResourceUsagePanel } from "./components/ResourceUsagePanel";
+import { ResponseTimeChart } from "./components/ResponseTimeChart";
+import { SecondaryViews } from "./components/SecondaryViews";
+import { TrivoraChat } from "./components/TrivoraChat";
+import type { DashboardSnapshot, Incident, ScenarioType, ServiceNode, SystemSettings } from "./types";
+
+type NavKey =
+  | "dashboard"
+  | "servers"
+  | "ai-agents"
+  | "uptime"
+  | "alerts-incidents"
+  | "self-healing"
+  | "logs-rca"
+  | "performance"
+  | "analytics"
+  | "knowledge-base"
+  | "architecture"
+  | "help-support"
+  | "settings";
+
+const MAIN_NAV: { key: NavKey; label: string; icon: React.FC<{ className?: string }> }[] = [
+  { key: "dashboard", label: "Dashboard", icon: Home },
+  { key: "servers", label: "Servers", icon: Server },
+  { key: "ai-agents", label: "AI Agents", icon: Bot },
+  { key: "uptime", label: "Uptime Monitor", icon: Clock },
+  { key: "alerts-incidents", label: "Alerts & Incidents", icon: AlertCircle },
+  { key: "self-healing", label: "Self-Healing", icon: ShieldCheck },
+  { key: "logs-rca", label: "Logs & RCA", icon: FileText },
+  { key: "performance", label: "Performance", icon: TrendingUp },
+  { key: "analytics", label: "Analytics", icon: BarChart3 },
+  { key: "knowledge-base", label: "Knowledge Base", icon: BookOpen },
+];
+
+const SUPPORT_NAV: { key: NavKey; label: string; icon: React.FC<{ className?: string }> }[] = [
+  { key: "architecture", label: "Architecture", icon: Layers },
+  { key: "help-support", label: "Help & Support", icon: HelpCircle },
+  { key: "settings", label: "Settings", icon: Settings },
+];
+
+const MiniEqualizer: React.FC<{ value: number }> = ({ value }) => {
+  const activeBars = Math.max(1, Math.min(5, Math.ceil((value / 100) * 5)));
+  const color = value >= 85 ? "#EF4444" : value >= 70 ? "#F59E0B" : "#E85D2A";
+  return (
+    <div className="inline-flex items-end gap-[2px] h-3 mr-2">
+      {[1, 2, 3, 4, 5].map((bar) => (
+        <span
+          key={bar}
+          className="w-[2px] rounded-[1px]"
+          style={{
+            height: `${4 + bar * 1.6}px`,
+            backgroundColor: bar <= activeBars ? color : "#2A2A32",
+          }}
+        />
+      ))}
+    </div>
+  );
+};
+
+export function App() {
+  const [data, setData] = useState<DashboardSnapshot | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [activeNav, setActiveNav] = useState<NavKey>("dashboard");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+  const [liveStreaming, setLiveStreaming] = useState<boolean>(true);
+
+  const [regionFilter, setRegionFilter] = useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [sortField, setSortField] = useState<"id" | "cpu" | "memory" | "disk">("id");
+  const [sortAsc, setSortAsc] = useState<boolean>(true);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+
+  const [drawerIncidentId, setDrawerIncidentId] = useState<string | null>(null);
+  const [drawerServerId, setDrawerServerId] = useState<string | null>(null);
+  const [showSimModal, setShowSimModal] = useState<boolean>(false);
+  const [showNotifPopover, setShowNotifPopover] = useState<boolean>(false);
+  const [simulating, setSimulating] = useState<boolean>(false);
+  const [alertOpenNonce, setAlertOpenNonce] = useState<number>(0);
+
+  const loadDashboard = useCallback(async () => {
+    try {
+      const snap = await api.getDashboard();
+      setData(snap);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  // Poll live Nuvé. status every 1.5s so outage alerts pop up immediately
+  useEffect(() => {
+    if (!liveStreaming) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const snap = await api.getDashboard();
+        setData(snap);
+      } catch {
+        // Ignore transient poll hiccups
+      }
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [liveStreaming]);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        document.getElementById("sentinel-global-search")?.focus();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      const snap = await api.tick();
+      setData(snap);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleSimulateLeak = async (scenario: ScenarioType = "memory_leak") => {
+    setSimulating(true);
+    try {
+      const inc = await api.simulateFailure({ scenario });
+      await loadDashboard();
+      setShowSimModal(false);
+      setDrawerIncidentId(inc.id);
+      setDrawerServerId(inc.serviceId);
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  const handleCrashTargetSite = async () => {
+    setSimulating(true);
+    try {
+      await api.demoCrash();
+      await loadDashboard();
+      setShowSimModal(false);
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  const handleSlowTargetSite = async () => {
+    setSimulating(true);
+    try {
+      await api.demoSlow();
+      await loadDashboard();
+      setShowSimModal(false);
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  const handleStuckTargetSite = async () => {
+    setSimulating(true);
+    try {
+      await api.demoStuck();
+      await loadDashboard();
+      setShowSimModal(false);
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  const handleKillTargetSite = async () => {
+    setSimulating(true);
+    try {
+      await api.demoKill();
+      await loadDashboard();
+      setShowSimModal(false);
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  const handleRoulette = async () => {
+    setSimulating(true);
+    try {
+      await api.demoRoulette();
+      await loadDashboard();
+      setShowSimModal(false);
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  const handleRemediate = async (
+    incidentId: string,
+    actionId: string,
+    approvedByHuman: boolean
+  ) => {
+    await api.remediateIncident(incidentId, { actionId, approvedByHuman });
+    await loadDashboard();
+  };
+
+  const handleReject = async (incidentId: string) => {
+    await api.rejectIncident(incidentId);
+    await loadDashboard();
+  };
+
+  const handleUpdateSettings = async (patch: Partial<SystemSettings>) => {
+    await api.updateSettings(patch);
+    await loadDashboard();
+  };
+
+  const handleExportReport = () => {
+    if (!data) return;
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `project-sentinel-report-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const openServerInspect = (serverId: string) => {
+    const activeInc =
+      data?.incidents.find((i) => i.serviceId === serverId && i.status !== "Resolved" && i.status !== "Rejected") ||
+      data?.incidents.find((i) => i.serviceId === serverId) ||
+      null;
+    setDrawerServerId(serverId);
+    setDrawerIncidentId(activeInc?.id ?? null);
+  };
+
+  const openIncidentInspect = (inc: Incident) => {
+    setDrawerIncidentId(inc.id);
+    setDrawerServerId(inc.serviceId);
+  };
+
+  const filteredServers = useMemo(() => {
+    if (!data) return [];
+    return data.servers
+      .filter((s) => (regionFilter === "ALL" ? true : s.regionCode === regionFilter))
+      .filter((s) => (statusFilter === "ALL" ? true : s.status === statusFilter))
+      .filter((s) => {
+        if (!searchQuery.trim()) return true;
+        const q = searchQuery.toLowerCase();
+        return (
+          s.id.toLowerCase().includes(q) ||
+          s.name.toLowerCase().includes(q) ||
+          s.region.toLowerCase().includes(q) ||
+          s.role.toLowerCase().includes(q) ||
+          s.status.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const factor = sortAsc ? 1 : -1;
+        if (sortField === "id") return a.id.localeCompare(b.id) * factor;
+        return (a[sortField] - b[sortField]) * factor;
+      });
+  }, [data, regionFilter, statusFilter, searchQuery, sortField, sortAsc]);
+
+  const toggleSort = (field: "id" | "cpu" | "memory" | "disk") => {
+    if (sortField === field) {
+      setSortAsc((v) => !v);
+    } else {
+      setSortField(field);
+      setSortAsc(false);
+    }
+  };
+
+  const activeIncidentCount = useMemo(
+    () => data?.incidents.filter((i) => i.status !== "Resolved" && i.status !== "Rejected").length ?? 0,
+    [data]
+  );
+
+  const selectedIncident = useMemo(
+    () => data?.incidents.find((i) => i.id === drawerIncidentId) ?? null,
+    [data, drawerIncidentId]
+  );
+
+  const selectedServer: ServiceNode | null = useMemo(
+    () => data?.servers.find((s) => s.id === drawerServerId) ?? null,
+    [data, drawerServerId]
+  );
+
+  if (loading || !data) {
+    return (
+      <div className="min-h-screen bg-[#09090B] flex items-center justify-center text-zinc-400 text-sm">
+        Connecting Project Sentinel to live ShopEasy telemetry...
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#09090B] text-zinc-100 flex">
+      {/* Left Sidebar */}
+      <aside
+        className={`${
+          sidebarCollapsed ? "w-[68px]" : "w-[228px]"
+        } shrink-0 bg-[#0D0D10] border-r border-[#1A1A20] flex flex-col transition-all duration-200 select-none`}
+      >
+        <div className="h-[52px] px-3.5 border-b border-[#17171C] flex items-center justify-between">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-6 h-6 rounded-[6px] bg-[#E85D2A] flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(232,93,42,0.35)]">
+              <Zap className="w-3.5 h-3.5 text-white fill-white" />
+            </div>
+            {!sidebarCollapsed && (
+              <span className="text-[13.5px] font-semibold tracking-tight text-white truncate">
+                Project Sentinel
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((v) => !v)}
+            className="text-zinc-500 hover:text-zinc-200 p-1 rounded transition-colors cursor-pointer"
+            title="Toggle sidebar"
+          >
+            <PanelLeft className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-2.5 py-3 flex flex-col justify-between">
+          <div>
+            {!sidebarCollapsed && (
+              <div className="px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.08em] text-[#52525C]">
+                MAIN NAVIGATION
+              </div>
+            )}
+            <nav className="space-y-0.5">
+              {MAIN_NAV.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeNav === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setActiveNav(item.key)}
+                    className={`w-full flex items-center justify-between px-2.5 py-[7px] rounded-[7px] text-[12.5px] font-medium transition-colors cursor-pointer ${
+                      isActive
+                        ? "bg-[#17171C] text-white border border-[#25252D]"
+                        : "text-[#8A8A96] hover:text-zinc-200 hover:bg-[#131317] border border-transparent"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-[#71717D]"}`} />
+                      {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                    </span>
+                    {!sidebarCollapsed &&
+                      item.key === "alerts-incidents" &&
+                      activeIncidentCount > 0 && (
+                        <span className="px-1.5 py-0.2 rounded-full bg-[#2B1510] border border-[#5B2516] text-[#F97316] text-[10px] tabular-nums">
+                          {activeIncidentCount}
+                        </span>
+                      )}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="mt-6">
+            {!sidebarCollapsed && (
+              <div className="px-2.5 pb-1.5 text-[10px] font-semibold tracking-[0.08em] text-[#52525C]">
+                SUPPORT
+              </div>
+            )}
+            <nav className="space-y-0.5">
+              {SUPPORT_NAV.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeNav === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setActiveNav(item.key)}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-[7px] text-[12.5px] font-medium transition-colors cursor-pointer ${
+                      isActive
+                        ? "bg-[#17171C] text-white border border-[#25252D]"
+                        : "text-[#8A8A96] hover:text-zinc-200 hover:bg-[#131317] border border-transparent"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0 text-[#71717D]" />
+                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+        </div>
+
+        <div className="p-2.5 border-t border-[#17171C]">
+          <button
+            type="button"
+            onClick={() => setActiveNav("settings")}
+            className="w-full p-2 rounded-[8px] bg-[#131317] hover:bg-[#18181D] border border-[#202027] flex items-center justify-between gap-2 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-6 h-6 rounded-[5px] bg-[#E85D2A] text-white text-[10.5px] font-bold flex items-center justify-center shrink-0">
+                PS
+              </div>
+              {!sidebarCollapsed && (
+                <span className="text-[12.5px] font-medium text-zinc-200 truncate">
+                  Sentinel Ops
+                </span>
+              )}
+            </div>
+            {!sidebarCollapsed && <ChevronsUpDown className="w-3.5 h-3.5 text-zinc-500 shrink-0" />}
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0 bg-[#08080A] bg-[radial-gradient(ellipse_at_top_right,rgba(232,93,42,0.10),transparent_45%),radial-gradient(ellipse_at_bottom_left,rgba(56,189,248,0.06),transparent_45%)]">
+        <header className="h-[52px] px-5 border-b border-[#18181E] flex items-center justify-between gap-4 bg-[#0B0B0E]">
+          <div className="w-full max-w-[260px] h-8 px-2.5 rounded-[7px] bg-[#121216] border border-[#212128] focus-within:border-[#3A3A46] flex items-center gap-2">
+            <Search className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+            <input
+              id="sentinel-global-search"
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search anything"
+              className="w-full bg-transparent text-[12px] text-zinc-200 placeholder:text-[#62626D] focus:outline-none"
+            />
+            <span className="px-1.5 py-0.5 rounded bg-[#1B1B22] border border-[#282832] text-[10px] text-zinc-400 shrink-0">
+              ⌘ K
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 relative">
+            <a
+              href="http://127.0.0.1:8080"
+              target="_blank"
+              rel="noreferrer"
+              className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#141418] hover:bg-[#1B1B22] border border-[#24242D] text-[11px] font-medium text-zinc-200 transition-colors"
+            >
+              <span>Nuvé. Store :8080</span>
+              <ExternalLink className="w-3 h-3 text-[#E85D2A]" />
+            </a>
+
+            <button
+              type="button"
+              onClick={() => setLiveStreaming((v) => !v)}
+              className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
+                liveStreaming
+                  ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-400"
+                  : "bg-[#141418] border-[#222229] text-zinc-400"
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  liveStreaming ? "bg-emerald-400 animate-pulse" : "bg-zinc-500"
+                }`}
+              />
+              <span>{liveStreaming ? "Live Collector" : "Stream Paused"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowNotifPopover((v) => !v)}
+              className="relative w-8 h-8 rounded-[7px] hover:bg-[#16161B] text-zinc-400 hover:text-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <Bell className="w-4 h-4" />
+              {activeIncidentCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#E85D2A]" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveNav("architecture")}
+              className="w-8 h-8 rounded-[7px] hover:bg-[#16161B] text-zinc-400 hover:text-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <Moon className="w-4 h-4" />
+            </button>
+
+            <div className="h-8 px-2.5 rounded-[7px] hover:bg-[#16161B] text-zinc-300 text-[12px] flex items-center gap-1.5 cursor-pointer">
+              <Globe className="w-3.5 h-3.5 text-zinc-400" />
+              <span>Eng</span>
+              <ChevronDown className="w-3 h-3 text-zinc-500" />
+            </div>
+
+            {showNotifPopover && (
+              <div className="absolute right-0 top-10 z-40 w-[300px] rounded-[9px] bg-[#131318] border border-[#25252E] shadow-2xl p-3 space-y-2">
+                <div className="flex items-center justify-between text-[12px] font-semibold text-white">
+                  <span>Sentinel Alerts ({activeIncidentCount})</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowNotifPopover(false)}
+                    className="text-zinc-500 hover:text-zinc-200 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                  {data.incidents.length === 0 ? (
+                    <div className="text-[11.5px] text-zinc-500 py-2">No incidents recorded yet.</div>
+                  ) : (
+                    data.incidents.slice(0, 4).map((inc) => (
+                      <button
+                        key={inc.id}
+                        type="button"
+                        onClick={() => {
+                          setShowNotifPopover(false);
+                          openIncidentInspect(inc);
+                        }}
+                        className="w-full text-left p-2 rounded-md bg-[#0E0E12] hover:bg-[#18181F] border border-[#1E1E26] text-[11.5px] cursor-pointer"
+                      >
+                        <div className="font-medium text-zinc-100 truncate">{inc.title}</div>
+                        <div className="text-[10.5px] text-zinc-400 flex justify-between mt-0.5">
+                          <span>{inc.serviceId}</span>
+                          <span className="text-[#E85D2A]">{inc.status}</span>
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </header>
+
+        <main className="flex-1 overflow-y-auto p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 className="text-[20px] font-semibold tracking-tight text-white">
+                Welcome back, <span className="text-[#E85D2A]">Sentinel</span>
+              </h1>
+              <p className="text-[12px] text-[#7D7D89] mt-0.5">
+                Global uptime at{" "}
+                <span className="text-[#E85D2A] font-medium tabular-nums">
+                  {data.kpis.globalUptime}%
+                </span>{" "}
+                · Monitoring Nuvé. Fashion Store (:8080) with{" "}
+                <span className="text-zinc-300">
+                  {data.settings.autonomousMode ? "Auto-Fix Mode ON" : "Ask Me Before Fixing"}
+                </span>
+                .
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowSimModal(true)}
+                className="h-8 px-3 rounded-[7px] bg-[#24120D] hover:bg-[#321811] border border-[#5B2516] text-[#F26B3A] text-[12px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                <span>Test Website Down</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveNav("alerts-incidents")}
+                className="h-8 px-3 rounded-[7px] bg-[#141418] hover:bg-[#1B1B21] border border-[#24242C] text-zinc-200 text-[12px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <AlertTriangle className="w-3.5 h-3.5 text-zinc-400" />
+                <span>View Alerts</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleRefresh}
+                className="w-8 h-8 rounded-[7px] bg-[#141418] hover:bg-[#1B1B21] border border-[#24242C] text-zinc-400 hover:text-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveNav("settings")}
+                className="w-8 h-8 rounded-[7px] bg-[#141418] hover:bg-[#1B1B21] border border-[#24242C] text-zinc-400 hover:text-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <Settings className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {activeNav !== "dashboard" ? (
+            <SecondaryViews
+              tab={activeNav}
+              data={data}
+              onInspectIncident={openIncidentInspect}
+              onInspectServer={openServerInspect}
+              onSimulate={(s) => handleSimulateLeak(s)}
+              onUpdateSettings={handleUpdateSettings}
+            />
+          ) : (
+            <>
+              {/* Live Website Health & Quick Outage / Alert Banner */}
+              {(() => {
+                const liveSrv = data.servers[0];
+                const activeInc = data.incidents.find(
+                  (i) => i.status !== "Resolved" && i.status !== "Rejected"
+                );
+                const hasProblem =
+                  !!activeInc ||
+                  liveSrv?.status === "Critical" ||
+                  liveSrv?.status === "Warning";
+
+                if (hasProblem) {
+                  return (
+                    <div className="rounded-[12px] p-3.5 bg-gradient-to-r from-[#281014] via-[#1C1013] to-[#141115] border border-red-500/50 shadow-[0_0_32px_rgba(239,68,68,0.18)] flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <span className="w-3 h-3 rounded-full bg-red-500 animate-ping shrink-0" />
+                        <div>
+                          <div className="text-[12.5px] font-bold text-red-300">
+                            ALERT: {activeInc?.title || "Nuvé. Website is Down, Stuck, or Running Slowly"}
+                          </div>
+                          <div className="text-[11.5px] text-zinc-300">
+                            {activeInc?.rootCauseSummary ||
+                              "Click Fix Website Now to restart the Nuvé. server cleanly."}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setAlertOpenNonce((n) => n + 1)}
+                          className="h-8 px-3 rounded-lg bg-[#1F1518] hover:bg-[#2B1C20] border border-red-500/35 text-red-200 text-[11.5px] font-medium cursor-pointer"
+                        >
+                          Open Alert Screen
+                        </button>
+                        {activeInc && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemediate(activeInc.id, "restart-service", true)}
+                            className="h-8 px-4 rounded-lg bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:from-[#d65020] hover:to-[#ea670c] text-white text-[12px] font-semibold shadow-[0_0_20px_rgba(232,93,42,0.45)] cursor-pointer"
+                          >
+                            Fix Website Now
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="rounded-[12px] px-4 py-2.5 bg-[#101413]/90 border border-emerald-500/25 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 text-[12px]">
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                      <span className="font-semibold text-emerald-300">Nuvé. Store is Online</span>
+                      <span className="text-zinc-400">
+                        · Load speed <strong className="text-zinc-100">{liveSrv?.responseMs ?? 22} ms</strong> · Memory{" "}
+                        <strong className="text-zinc-100">{liveSrv?.memory ?? 33}%</strong>
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] text-zinc-500 mr-1">Test Issue:</span>
+                      <button
+                        type="button"
+                        disabled={simulating}
+                        onClick={handleSlowTargetSite}
+                        className="px-2.5 py-1 rounded-md bg-[#1B1811] hover:bg-[#272115] border border-amber-500/30 text-amber-300 text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                      >
+                        Make Slow
+                      </button>
+                      <button
+                        type="button"
+                        disabled={simulating}
+                        onClick={handleStuckTargetSite}
+                        className="px-2.5 py-1 rounded-md bg-[#221412] hover:bg-[#2F1A17] border border-orange-500/35 text-orange-300 text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                      >
+                        Make Stuck
+                      </button>
+                      <button
+                        type="button"
+                        disabled={simulating}
+                        onClick={handleCrashTargetSite}
+                        className="px-2.5 py-1 rounded-md bg-[#241114] hover:bg-[#32161A] border border-red-500/35 text-red-300 text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                      >
+                        Take Down (503)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={simulating}
+                        onClick={handleKillTargetSite}
+                        className="px-2.5 py-1 rounded-md bg-[#2A0E12] hover:bg-[#3A1318] border border-red-500/50 text-red-400 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        Kill Server
+                      </button>
+                      <button
+                        type="button"
+                        disabled={simulating}
+                        onClick={handleRoulette}
+                        className="px-2.5 py-1 rounded-md bg-[#24120D] hover:bg-[#341911] border border-[#E85D2A]/50 text-[#F97316] text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                        title="Randomly triggers a real problem without telling the AI which one"
+                      >
+                        🎲 Random Problem
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Live 4-Step AI Recovery Progress Strip */}
+              {(() => {
+                const latestInc = data.incidents[0];
+                const st = latestInc?.status;
+                const stepIdx = !latestInc
+                  ? 0
+                  : st === "Resolved"
+                  ? 4
+                  : st === "Remediating" || st === "Verifying"
+                  ? 3
+                  : st === "Awaiting Approval"
+                  ? 2
+                  : 1;
+                const steps = [
+                  { num: 1, title: "Watching Store", sub: "Checks every 1.5s" },
+                  { num: 2, title: "Gemini Diagnosing", sub: "Finds cause & double-checks" },
+                  { num: 3, title: "Fixing Website", sub: "Restarts store safely" },
+                  { num: 4, title: "Back Online", sub: "Proven with 3 checks" },
+                ];
+                return (
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {steps.map((s) => {
+                      const done = stepIdx >= s.num;
+                      const active = stepIdx === s.num - 1 && latestInc && st !== "Resolved";
+                      return (
+                        <div
+                          key={s.num}
+                          className={`px-3.5 py-2.5 rounded-[9px] border flex items-center gap-2.5 transition-all ${
+                            done
+                              ? "bg-emerald-500/10 border-emerald-500/30"
+                              : active
+                              ? "bg-[#24120D] border-[#E85D2A]/60"
+                              : "bg-[#111115]/80 border-[#1E1E25]"
+                          }`}
+                        >
+                          <div
+                            className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
+                              done
+                                ? "bg-emerald-500 text-black"
+                                : active
+                                ? "bg-[#E85D2A] text-white animate-pulse"
+                                : "bg-[#1C1C23] text-zinc-400"
+                            }`}
+                          >
+                            {done ? "✓" : s.num}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[12px] font-semibold text-zinc-100 truncate">
+                              {s.title}
+                            </div>
+                            <div className="text-[10.5px] text-zinc-400 truncate">{s.sub}</div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              {/* Row 1: 4 Vibrant KPI Cards with Top Glow & Sparklines */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {[
+                  {
+                    title: "Active Websites",
+                    icon: Server,
+                    value: String(data.kpis.activeServers),
+                    unit: "Store",
+                    footer: "Watched live",
+                    delta: data.kpis.activeServersDelta,
+                    positive: true,
+                    accent: "#22C55E",
+                    spark: "M2,18 L18,16 L34,17 L50,15 L66,16 L82,14 L98,15",
+                  },
+                  {
+                    title: "CPU Usage",
+                    icon: Cpu,
+                    value: `${data.kpis.avgCpuLoad}%`,
+                    unit: "",
+                    footer: "Live reading",
+                    delta: data.kpis.avgCpuDelta,
+                    positive: data.kpis.avgCpuLoad < 70,
+                    accent: "#E85D2A",
+                    spark: "M2,20 L18,15 L34,18 L50,11 L66,14 L82,9 L98,12",
+                  },
+                  {
+                    title: "Memory Used",
+                    icon: HardDrive,
+                    value: `${data.kpis.memoryUsage}%`,
+                    unit: "",
+                    footer: "Server memory",
+                    delta: data.kpis.memoryDelta,
+                    positive: data.kpis.memoryUsage < 75,
+                    accent: "#38BDF8",
+                    spark: "M2,22 L18,19 L34,20 L50,16 L66,15 L82,13 L98,14",
+                  },
+                  {
+                    title: "Website Traffic",
+                    icon: Wifi,
+                    value: String(data.kpis.networkMbps),
+                    unit: "Mbps",
+                    footer: "Live speed",
+                    delta: data.kpis.networkDelta,
+                    positive: true,
+                    accent: "#818CF8",
+                    spark: "M2,19 L18,14 L34,16 L50,12 L66,15 L82,10 L98,11",
+                  },
+                ].map((card) => {
+                  const Icon = card.icon;
+                  return (
+                    <div
+                      key={card.title}
+                      className="bg-[#111116]/95 border border-[#22222B] hover:border-[#343442] rounded-[11px] overflow-hidden flex flex-col justify-between transition-colors shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+                      style={{ borderTop: `2px solid ${card.accent}` }}
+                    >
+                      <div className="p-4 pb-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div
+                              className="w-6 h-6 rounded-[6px] flex items-center justify-center shrink-0"
+                              style={{
+                                backgroundColor: `${card.accent}1A`,
+                                color: card.accent,
+                                border: `1px solid ${card.accent}38`,
+                              }}
+                            >
+                              <Icon className="w-3.5 h-3.5" />
+                            </div>
+                            <span className="text-[12px] font-medium text-zinc-300 truncate">
+                              {card.title}
+                            </span>
+                          </div>
+                          <svg viewBox="0 0 100 26" className="w-16 h-5 opacity-80">
+                            <path
+                              d={card.spark}
+                              fill="none"
+                              stroke={card.accent}
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </div>
+
+                        <div className="mt-3 flex items-baseline gap-2">
+                          <span className="text-[28px] font-bold tracking-tight text-white tabular-nums leading-none">
+                            {card.value}
+                          </span>
+                          {card.unit && (
+                            <span className="text-[11.5px] text-zinc-400">{card.unit}</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="px-4 py-2 bg-[#15151B] border-t border-[#1F1F27] flex items-center justify-between text-[11px]">
+                        <span className="text-zinc-400">{card.footer}</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded-[5px] text-[10.5px] font-medium tabular-nums ${
+                            card.positive
+                              ? "bg-emerald-500/12 text-emerald-400 border border-emerald-500/25"
+                              : "bg-red-500/12 text-red-400 border border-red-500/25"
+                          }`}
+                        >
+                          {card.delta}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Row 2: Response Time Chart + Resource Usage */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+                <div className="lg:col-span-8">
+                  <ResponseTimeChart
+                    data={data.responseTimeSeries}
+                    onSelectAnomaly={() => {
+                      const topInc = data.incidents[0];
+                      if (topInc) openIncidentInspect(topInc);
+                    }}
+                  />
+                </div>
+                <div className="lg:col-span-4">
+                  <ResourceUsagePanel
+                    usage={data.resourceUsage}
+                    anomalies={data.minorAnomalies}
+                    onInspectAnomaly={openServerInspect}
+                  />
+                </div>
+              </div>
+
+              {/* Row 3: Server Summary Table */}
+              <div className="bg-[#111114] border border-[#1E1E24] rounded-[10px] overflow-hidden">
+                <div className="px-4 py-3 border-b border-[#1C1C22] flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-6 h-6 rounded-[6px] bg-[#17171C] border border-[#25252D] flex items-center justify-center text-zinc-400">
+                      <Monitor className="w-3.5 h-3.5" />
+                    </div>
+                    <span className="text-[13px] font-medium text-zinc-100">Server Summary</span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={regionFilter}
+                      onChange={(e) => setRegionFilter(e.target.value)}
+                      className="h-7 px-2.5 rounded-[6px] bg-[#16161B] border border-[#24242C] text-[11.5px] text-zinc-300 focus:outline-none cursor-pointer"
+                    >
+                      <option value="ALL">Region</option>
+                      <option value="US">US</option>
+                      <option value="SG">SG</option>
+                      <option value="EU">EU</option>
+                      <option value="JP">JP</option>
+                    </select>
+
+                    <select
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                      className="h-7 px-2.5 rounded-[6px] bg-[#16161B] border border-[#24242C] text-[11.5px] text-zinc-300 focus:outline-none cursor-pointer"
+                    >
+                      <option value="ALL">Status</option>
+                      <option value="Healthy">Healthy</option>
+                      <option value="Warning">Warning</option>
+                      <option value="Critical">Critical</option>
+                      <option value="Healing">Healing</option>
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("cpu")}
+                      className="h-7 px-2.5 rounded-[6px] bg-[#16161B] hover:bg-[#1C1C22] border border-[#24242C] text-[11.5px] text-zinc-300 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Sort</span>
+                      <ChevronDown className="w-3 h-3 text-zinc-500" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleRefresh}
+                      className="w-7 h-7 rounded-[6px] bg-[#16161B] hover:bg-[#1C1C22] border border-[#24242C] text-zinc-400 hover:text-zinc-100 flex items-center justify-center cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleExportReport}
+                      className="w-7 h-7 rounded-[6px] bg-[#16161B] hover:bg-[#1C1C22] border border-[#24242C] text-zinc-400 hover:text-zinc-100 flex items-center justify-center cursor-pointer"
+                      title="Export JSON report"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-[#1A1A20] text-[11.5px] font-medium text-[#70707C]">
+                        <th className="py-2.5 px-4">
+                          <button
+                            type="button"
+                            onClick={() => toggleSort("id")}
+                            className="inline-flex items-center gap-1 hover:text-zinc-200 cursor-pointer"
+                          >
+                            <span>Server ID</span>
+                            <ArrowUpDown className="w-3 h-3" />
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3">Region</th>
+                        <th className="py-2.5 px-3">Status</th>
+                        <th className="py-2.5 px-3">CPU</th>
+                        <th className="py-2.5 px-3">Memory</th>
+                        <th className="py-2.5 px-3">Disk</th>
+                        <th className="py-2.5 px-3">Network</th>
+                        <th className="py-2.5 px-3">Latency</th>
+                        <th className="py-2.5 px-4 text-right">AI Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#18181E] text-[12px]">
+                      {filteredServers.map((srv) => {
+                        const isCrit = srv.status === "Critical";
+                        const isWarn = srv.status === "Warning";
+                        const isHeal = srv.status === "Healing";
+                        return (
+                          <tr
+                            key={srv.id}
+                            onClick={() => openServerInspect(srv.id)}
+                            className="hover:bg-[#15151A] transition-colors cursor-pointer"
+                          >
+                            <td className="py-3 px-4 font-medium text-zinc-200">
+                              <div className="flex items-center gap-3">
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    isCrit
+                                      ? "bg-red-500 animate-pulse"
+                                      : isWarn
+                                      ? "bg-amber-400"
+                                      : "bg-emerald-400"
+                                  }`}
+                                />
+                                <span>{srv.name} ({srv.id})</span>
+                              </div>
+                            </td>
+                            <td className="py-3 px-3 text-zinc-300">
+                              <span className="inline-flex items-center gap-1.5">
+                                <span>{srv.flag}</span>
+                                <span>{srv.regionCode}</span>
+                              </span>
+                            </td>
+                            <td className="py-3 px-3">
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-[5px] text-[11px] font-medium border ${
+                                  isCrit
+                                    ? "bg-red-500/12 text-red-400 border-red-500/25"
+                                    : isWarn || isHeal
+                                    ? "bg-amber-500/12 text-amber-300 border-amber-500/25"
+                                    : "bg-emerald-500/12 text-emerald-400 border-emerald-500/25"
+                                }`}
+                              >
+                                {srv.status}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 text-zinc-200 tabular-nums">
+                              <MiniEqualizer value={srv.cpu} />
+                              {srv.cpu}%
+                            </td>
+                            <td className="py-3 px-3 text-zinc-200 tabular-nums">
+                              <MiniEqualizer value={srv.memory} />
+                              {srv.memory}%
+                            </td>
+                            <td className="py-3 px-3 text-zinc-200 tabular-nums">
+                              <MiniEqualizer value={srv.disk} />
+                              {srv.disk}%
+                            </td>
+                            <td className="py-3 px-3 text-zinc-200 tabular-nums">
+                              {srv.networkMbps}{" "}
+                              <span className="text-[11px] text-zinc-500">Mbps</span>
+                            </td>
+                            <td className="py-3 px-3 text-zinc-200 tabular-nums">
+                              {srv.responseMs} <span className="text-[11px] text-zinc-500">ms</span>
+                            </td>
+                            <td className="py-3 px-4 text-right">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openServerInspect(srv.id);
+                                }}
+                                className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+                                  isCrit || isWarn || isHeal
+                                    ? "bg-[#24120D] text-[#F97316] border border-[#5B2516] hover:bg-[#321811]"
+                                    : "bg-[#17171D] text-zinc-400 hover:text-zinc-100 border border-[#24242D]"
+                                }`}
+                              >
+                                {isCrit || isWarn || isHeal ? "Fix Website" : "Details"}
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </main>
+      </div>
+
+      {/* Incident & Self-Healing Slide-Over Drawer */}
+      <IncidentDrawer
+        incident={selectedIncident}
+        server={selectedServer}
+        requireApprovalForHighRisk={data.settings.requireApprovalForHighRisk}
+        onClose={() => {
+          setDrawerIncidentId(null);
+          setDrawerServerId(null);
+        }}
+        onRemediate={handleRemediate}
+        onReject={handleReject}
+        onSimulateForServer={() => handleSimulateLeak("memory_leak")}
+      />
+
+      {/* Simulate Failure / Crash Target Website Modal */}
+      {showSimModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
+          <div className="w-full max-w-[460px] rounded-[12px] bg-[#111115] border border-[#24242D] shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#1E1E26] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[#E85D2A]" />
+                <h2 className="text-[14px] font-semibold text-white">
+                  Test Website Problems (Nuvé. Store)
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSimModal(false)}
+                className="text-zinc-500 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-2.5">
+              <p className="text-[12px] text-zinc-400">
+                Choose a real problem to trigger on the Nuvé. store, then watch the Alert Screen pop up automatically and fix it from here:
+              </p>
+
+              <button
+                type="button"
+                disabled={simulating}
+                onClick={handleSlowTargetSite}
+                className="w-full text-left p-3 rounded-lg bg-[#191610] hover:bg-[#241E14] border border-amber-500/35 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[12.5px] font-semibold text-amber-300">
+                    Make Website Slow (2.4s Page Delay)
+                  </span>
+                  <Zap className="w-4 h-4 text-amber-300" />
+                </div>
+                <div className="text-[11px] text-zinc-400 mt-0.5">
+                  Shoppers experience sluggish page loading until you fix it.
+                </div>
+              </button>
+
+              <button
+                type="button"
+                disabled={simulating}
+                onClick={handleStuckTargetSite}
+                className="w-full text-left p-3 rounded-lg bg-[#1D1210] hover:bg-[#291815] border border-orange-500/40 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[12.5px] font-semibold text-orange-300">
+                    Freeze / Stick Website (504 Timeout)
+                  </span>
+                  <Zap className="w-4 h-4 text-orange-300" />
+                </div>
+                <div className="text-[11px] text-zinc-400 mt-0.5">
+                  Storefront freezes and times out; Alert Screen triggers immediately.
+                </div>
+              </button>
+
+              <button
+                type="button"
+                disabled={simulating}
+                onClick={handleCrashTargetSite}
+                className="w-full text-left p-3 rounded-lg bg-[#1A0E10] hover:bg-[#241316] border border-[#5B2025] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[12.5px] font-semibold text-red-300">
+                    Take Website Down (503 Offline Error)
+                  </span>
+                  <Zap className="w-4 h-4 text-red-300" />
+                </div>
+                <div className="text-[11px] text-zinc-400 mt-0.5">
+                  Shows an offline error page to visitors until fixed.
+                </div>
+              </button>
+
+              <button
+                type="button"
+                disabled={simulating}
+                onClick={handleKillTargetSite}
+                className="w-full text-left p-3 rounded-lg bg-[#1C0D0E] hover:bg-[#271214] border border-[#6E2025] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[12.5px] font-semibold text-red-400">
+                    Kill Website Server Completely
+                  </span>
+                  <Zap className="w-4 h-4 text-red-400" />
+                </div>
+                <div className="text-[11px] text-zinc-400 mt-0.5">
+                  Stops the server process completely; Sentinel restarts a fresh server for you.
+                </div>
+              </button>
+
+              <a
+                href="http://127.0.0.1:8080"
+                target="_blank"
+                rel="noreferrer"
+                className="w-full flex items-center justify-between p-3 rounded-lg bg-[#141419] hover:bg-[#1A1A21] border border-[#24242E] text-[12px] text-zinc-200 font-medium"
+              >
+                <span>Open Live Nuvé. Storefront (:8080)</span>
+                <ExternalLink className="w-3.5 h-3.5 text-[#E85D2A]" />
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Critical Outage Alert Screen when Website is Down */}
+      <OutageAlertModal
+        incident={data.incidents.find((i) => i.status !== "Resolved" && i.status !== "Rejected") ?? null}
+        server={data.servers[0] ?? null}
+        forceOpenKey={alertOpenNonce}
+        onHealNow={async (incId) => {
+          await handleRemediate(incId, "restart-service", true);
+        }}
+        onOpenFullDrawer={openIncidentInspect}
+      />
+
+      {/* TRIVORA AI Operations Chatbot Agent (Frontend + API-Key Ready) */}
+      <TrivoraChat
+        geminiConfigured={data.settings.geminiConfigured}
+        onHealIncident={async (incId) => {
+          await handleRemediate(incId, "restart-service", true);
+        }}
+        onOpenIncident={(incId) => {
+          const found = data.incidents.find((i) => i.id === incId);
+          if (found) openIncidentInspect(found);
+        }}
+        onApiKeySaved={loadDashboard}
+      />
+    </div>
+  );
+}
+
+export default App;
