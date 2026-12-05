@@ -123,7 +123,7 @@ export const ResourceUsagePanel: React.FC<Props> = React.memo(
             </ul>
           ) : (
             <p className="mt-2 text-[11.5px] text-emerald-200 font-medium">
-              All SLO checks nominal across CPU, memory, and speed.
+              Shoppers can browse and check out fast — no problems found.
             </p>
           )}
         </div>

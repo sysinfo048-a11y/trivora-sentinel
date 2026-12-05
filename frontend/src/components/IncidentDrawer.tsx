@@ -129,7 +129,7 @@ export const IncidentDrawer: React.FC<Props> = ({
                 className="px-2.5 py-1 rounded-md bg-[#191920] hover:bg-[#23232C] border border-[#2C2C38] text-[11px] font-medium text-zinc-200 flex items-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5 text-[#E85D2A]" />
-                <span>Report (.md)</span>
+                <span>Summary Report (.md)</span>
               </a>
             )}
             <button
@@ -193,7 +193,7 @@ export const IncidentDrawer: React.FC<Props> = ({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-[12px] font-semibold text-[#F97316]">
                     <Bot className="w-4 h-4" />
-                    <span>What Caused This Problem</span>
+                    <span>Why This Happened (AI Summary)</span>
                   </div>
                   <span className="text-[10.5px] text-zinc-400 tabular-nums flex items-center gap-2">
                     {incident.replayMode && (

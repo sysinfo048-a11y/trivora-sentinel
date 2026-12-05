@@ -127,7 +127,7 @@ export const OutageAlertModal: React.FC<Props> = ({
               </div>
               <div>
                 <div className="text-[11px] font-bold tracking-wider uppercase text-emerald-300">
-                  VERIFIED &amp; RECOVERED · {displayInc.mttrSeconds ?? 1}s MTTR
+                  BACK ONLINE &amp; PROVEN SAFE · Fixed in {displayInc.mttrSeconds ?? 1}s
                 </div>
                 <h2 className="text-[16px] font-semibold text-white">{displayInc.title}</h2>
               </div>
@@ -145,17 +145,17 @@ export const OutageAlertModal: React.FC<Props> = ({
           <div className="p-5 space-y-4">
             <div className="grid grid-cols-3 gap-2.5">
               <div className="p-3 rounded-xl bg-[#121916] border border-emerald-500/20">
-                <div className="text-[11px] text-zinc-400">Website Status</div>
-                <div className="text-[14px] font-bold text-emerald-400 mt-0.5">Healthy (200 OK)</div>
+                <div className="text-[11px] text-slate-300">For Shoppers Now</div>
+                <div className="text-[14px] font-bold text-emerald-400 mt-0.5">Open &amp; Healthy</div>
               </div>
               <div className="p-3 rounded-xl bg-[#121916] border border-emerald-500/20">
-                <div className="text-[11px] text-zinc-400">Memory Recovery</div>
+                <div className="text-[11px] text-slate-300">Server Memory Freed</div>
                 <div className="text-[14px] font-bold text-white tabular-nums mt-0.5">
                   {ver ? `${ver.preActionMemory}% → ${ver.postActionMemory}%` : `${server?.memory ?? 12}%`}
                 </div>
               </div>
               <div className="p-3 rounded-xl bg-[#121916] border border-emerald-500/20">
-                <div className="text-[11px] text-zinc-400">Load Speed</div>
+                <div className="text-[11px] text-slate-300">Page Speed Restored</div>
                 <div className="text-[14px] font-bold text-emerald-300 tabular-nums mt-0.5">
                   {ver ? `${ver.preActionLatencyMs}ms → ${ver.postActionLatencyMs}ms` : `${server?.responseMs ?? 100}ms`}
                 </div>
@@ -165,7 +165,7 @@ export const OutageAlertModal: React.FC<Props> = ({
             <div className="p-3.5 rounded-xl bg-[#111714] border border-white/10 space-y-1.5">
               <div className="text-[12px] font-semibold text-emerald-300 flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Verification &amp; Resolution Summary</span>
+                <span>Proof the Store Really Recovered</span>
               </div>
               <p className="text-[12.5px] text-zinc-200 leading-relaxed">
                 {ver?.summary || `Resolved via ${displayInc.finalAction || "remediation"} and verified across 3 consecutive SLO checks.`}
@@ -193,7 +193,7 @@ export const OutageAlertModal: React.FC<Props> = ({
                   className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[12.5px] font-semibold flex items-center gap-1.5"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Download Postmortem Report (.md)</span>
+                  <span>Download Summary Report (.md)</span>
                 </a>
                 <button
                   type="button"

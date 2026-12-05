@@ -1106,7 +1106,7 @@ export function App() {
                   : "bg-white/12 border-white/20 text-slate-100 hover:bg-white/20"
               }`}
             >
-              <span>{killSwitch ? "Kill Switch: ON" : "Kill Switch: OFF"}</span>
+              <span>{killSwitch ? "Emergency Stop: ON" : "Safety Lock: Ready"}</span>
             </button>
 
             <button
@@ -1123,7 +1123,7 @@ export function App() {
                   liveStreaming ? "bg-emerald-400 animate-pulse" : "bg-zinc-500"
                 }`}
               />
-              <span>{liveStreaming ? "Live Collector" : "Stream Paused"}</span>
+              <span>{liveStreaming ? "Watching Live" : "Watch Paused"}</span>
             </button>
 
             <button
@@ -1394,12 +1394,12 @@ export function App() {
                       <div className="flex items-center gap-3">
                         <span className="w-3 h-3 rounded-full bg-red-500 animate-ping shrink-0" />
                         <div>
-                          <div className="text-[12.5px] font-bold text-red-300">
-                            ALERT: {activeInc?.title || "Nuvé. Website is Down, Stuck, or Running Slowly"}
+                          <div className="text-[13px] font-bold text-red-200">
+                            Shoppers Affected: {activeInc?.title || "Nuvé. Website is Down or Running Very Slowly"}
                           </div>
-                          <div className="text-[11.5px] text-zinc-300">
+                          <div className="text-[12px] text-slate-100 mt-0.5">
                             {activeInc?.rootCauseSummary ||
-                              "Click Fix Website Now to restart the Nuvé. server cleanly."}
+                              "Visitors are waiting too long or seeing errors right now. Click Fix Website Now to restore normal speed safely."}
                           </div>
                         </div>
                       </div>
@@ -1407,15 +1407,21 @@ export function App() {
                         <button
                           type="button"
                           onClick={() => setAlertOpenNonce((n) => n + 1)}
-                          className="h-8 px-3 rounded-lg bg-[#1F1518] hover:bg-[#2B1C20] border border-red-500/35 text-red-200 text-[11.5px] font-medium cursor-pointer"
+                          className="h-8 px-3 rounded-lg bg-white/12 hover:bg-white/20 border border-white/25 text-white text-[11.5px] font-medium cursor-pointer"
                         >
-                          Open Alert Screen
+                          See What Happened
                         </button>
                         {activeInc && (
                           <button
                             type="button"
-                            onClick={() => handleRemediate(activeInc.id, "restart-service", true)}
-                            className="h-8 px-4 rounded-lg bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:from-[#d65020] hover:to-[#ea670c] text-white text-[12px] font-semibold shadow-[0_0_20px_rgba(232,93,42,0.45)] cursor-pointer"
+                            onClick={() => {
+                              const act =
+                                activeInc.recommendedActions.find((a) => a.status === "recommended")?.id ??
+                                activeInc.recommendedActions[0]?.id ??
+                                "reset_state";
+                              handleRemediate(activeInc.id, act, true);
+                            }}
+                            className="h-8 px-4 rounded-lg bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:brightness-110 text-white text-[12px] font-semibold shadow-[0_0_20px_rgba(232,93,42,0.45)] cursor-pointer"
                           >
                             Fix Website Now
                           </button>
@@ -1426,18 +1432,34 @@ export function App() {
                 }
 
                 return (
-                  <div className="glass-card rounded-[12px] px-4 py-2.5 border-emerald-400/35 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 text-[12px]">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                      <span className="font-semibold text-emerald-300">Nuvé. Store is Online</span>
-                      <span className="text-zinc-400">
-                        · Load speed <strong className="text-zinc-100">{liveSrv?.responseMs ?? 22} ms</strong> · Memory{" "}
-                        <strong className="text-zinc-100">{liveSrv?.memory ?? 33}%</strong>
+                  <div className="space-y-3">
+                    {/* Human Status Story Card — Plain-English Overview for Judges & Shop Owners */}
+                    <div className="glass-card rounded-[12px] p-4 border-l-4 border-l-emerald-400 flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-1 max-w-3xl">
+                        <div className="flex items-center gap-2 text-[12px] font-bold text-emerald-300">
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                          <span>Nuvé. Shop Is Running Smoothly for Visitors</span>
+                        </div>
+                        <p className="text-[12.5px] text-slate-100 leading-relaxed">
+                          Pages are opening in about <strong className="text-white">{liveSrv?.responseMs ?? 22} ms</strong> and the server is using{" "}
+                          <strong className="text-white">{liveSrv?.memory ?? 12}% memory</strong> and{" "}
+                          <strong className="text-white">{liveSrv?.cpu ?? 0}% processor power</strong>. Shoppers can browse products and check out comfortably right now.
+                        </p>
+                      </div>
+                      <span className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-semibold">
+                        All Clear · Watching Every Second
                       </span>
                     </div>
 
+                    <div className="glass-card rounded-[12px] px-4 py-2.5 border-emerald-400/35 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 text-[12px]">
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                        <span className="font-semibold text-emerald-300">Try a Live Demo Test:</span>
+                        <span className="text-slate-200 hidden sm:inline">Break the store below to watch Trivora catch &amp; fix it</span>
+                      </div>
+
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-zinc-500 mr-1">Fault Triggers:</span>
+                      <span className="text-[11px] text-slate-300 mr-1">Demo Triggers:</span>
                       <button
                         type="button"
                         disabled={simulating}
@@ -1503,9 +1525,10 @@ export function App() {
                         className="px-2.5 py-1 rounded-md bg-[#24120D] hover:bg-[#341911] border border-[#E85D2A]/50 text-[#F97316] text-[11px] font-semibold cursor-pointer disabled:opacity-50"
                         title="Randomly triggers a real problem without telling the AI which one"
                       >
-                        🎲 Random Problem
+                        🎲 Surprise Problem
                       </button>
                     </div>
+                  </div>
                   </div>
                 );
               })()}
@@ -1524,10 +1547,10 @@ export function App() {
                   ? 2
                   : 1;
                 const steps = [
-                  { num: 1, title: "Watching Store", sub: "Checks every 1.5s" },
-                  { num: 2, title: "AI Diagnosing", sub: "Adaption / Gemini RCA" },
-                  { num: 3, title: "Fixing Website", sub: "Restarts store safely" },
-                  { num: 4, title: "Back Online", sub: "Proven with 3 checks" },
+                  { num: 1, title: "1. Keeping Watch", sub: "Checks shopper speed every 1s" },
+                  { num: 2, title: "2. Finding Why", sub: "Reads safe logs with AI" },
+                  { num: 3, title: "3. Repairing Safely", sub: "One-click clean recovery" },
+                  { num: 4, title: "4. Proving It Works", sub: "Passes 3 live shopper tests" },
                 ];
                 return (
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -1590,45 +1613,45 @@ export function App() {
                 const latSpark = toSpark(pts.map((p) => p.latencyMs), 250);
                 const cards = [
                   {
-                    title: "Active Websites",
+                    title: "Shop Online",
                     icon: Server,
                     value: String(data.kpis.activeServers),
                     unit: "Store",
-                    footer: `Uptime ${data.kpis.globalUptime}%`,
-                    delta: data.servers[0]?.status ?? "Healthy",
+                    footer: `Stay-up rate ${data.kpis.globalUptime}%`,
+                    delta: data.servers[0]?.status === "Healthy" ? "Open & Fast" : (data.servers[0]?.status ?? "Checking"),
                     positive: data.servers[0]?.status === "Healthy",
                     accent: "#22C55E",
                     spark: latSpark,
                   },
                   {
-                    title: "CPU Usage",
+                    title: "Server Processor",
                     icon: Cpu,
                     value: `${data.kpis.avgCpuLoad}%`,
                     unit: "",
-                    footer: "Live reading",
+                    footer: data.kpis.avgCpuLoad >= 80 ? "Working very hard!" : "Calm & normal",
                     delta: data.kpis.avgCpuDelta,
                     positive: data.kpis.avgCpuLoad < 75,
                     accent: "#E85D2A",
                     spark: cpuSpark,
                   },
                   {
-                    title: "Memory Used",
+                    title: "Server Memory",
                     icon: HardDrive,
                     value: `${data.kpis.memoryUsage}%`,
                     unit: "",
-                    footer: "Server memory",
+                    footer: data.kpis.memoryUsage >= 75 ? "Running tight on RAM" : "Plenty of room",
                     delta: data.kpis.memoryDelta,
                     positive: data.kpis.memoryUsage < 75,
                     accent: "#38BDF8",
                     spark: memSpark,
                   },
                   {
-                    title: "Response Speed",
+                    title: "Shopper Load Speed",
                     icon: Wifi,
                     value: String(data.servers[0]?.responseMs ?? 0),
                     unit: "ms",
-                    footer: `${data.kpis.networkMbps} Mbps traffic`,
-                    delta: (data.servers[0]?.responseMs ?? 0) < 800 ? "SLO OK" : "Slow",
+                    footer: `${data.kpis.networkMbps} Mbps visitor flow`,
+                    delta: (data.servers[0]?.responseMs ?? 0) < 800 ? "Fast & Smooth" : "Slow for Users",
                     positive: (data.servers[0]?.responseMs ?? 0) < 800,
                     accent: "#818CF8",
                     spark: latSpark,
@@ -1684,7 +1707,7 @@ export function App() {
                       </div>
 
                       <div className="px-4 py-2 bg-white/[0.08] border-t border-white/15 flex items-center justify-between text-[11px]">
-                        <span className="text-zinc-400">{card.footer}</span>
+                        <span className="text-slate-200">{card.footer}</span>
                         <span
                           className={`px-1.5 py-0.5 rounded-[5px] text-[10.5px] font-medium tabular-nums ${
                             card.positive
@@ -1702,27 +1725,27 @@ export function App() {
                 );
               })()}
 
-              {/* Impact & Cost Extensions (using configured manual MTTR baseline) */}
-              <div className="glass-card rounded-[11px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11.5px] text-slate-200">
+              {/* Human Impact Summary Strip */}
+              <div className="glass-card rounded-[11px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11.5px] text-slate-100">
                 <div className="flex flex-wrap items-center gap-4 tabular-nums">
                   <span>
-                    Downtime Avoided:{" "}
+                    Outage Time Saved:{" "}
                     <strong className="text-emerald-300 font-semibold">
                       {Math.round((data.kpis.downtimeAvoidedSec ?? 0) / 60)}m ({data.kpis.downtimeAvoidedSec ?? 0}s)
                     </strong>{" "}
                     <span className="text-slate-300">
-                      (vs {data.kpis.manualBaselineSec ?? 1800}s manual baseline)
+                      (vs waiting {Math.round((data.kpis.manualBaselineSec ?? 1800) / 60)}m manually)
                     </span>
                   </span>
                   <span>
-                    Cost / Incident:{" "}
+                    AI Cost per Fix:{" "}
                     <strong className="text-sky-300 font-semibold">
                       ${(data.kpis.costPerIncidentUsd ?? 0).toFixed(5)}
                     </strong>
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-200 tabular-nums">
-                  Auto-healed: <strong className="text-white">{data.kpis.autoHealedCount}</strong> · Avg MTTR:{" "}
+                  Problems Fixed: <strong className="text-white">{data.kpis.autoHealedCount}</strong> · Avg Fix Speed:{" "}
                   <strong className="text-white">{data.kpis.mttrAvgSec}s</strong>
                 </span>
               </div>
