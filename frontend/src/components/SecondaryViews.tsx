@@ -221,7 +221,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                         accent: srv.responseMs >= 800 ? "#EF4444" : "#10B981",
                       },
                     ].map((m) => (
-                      <div key={m.k} className="p-2.5 rounded-lg bg-[#0B1222] border border-[#24324E]">
+                      <div key={m.k} className="p-2.5 rounded-lg bg-white/[0.08] border border-white/15">
                         <div className="text-[10.5px] text-slate-400">{m.k}</div>
                         <div className="text-[15.5px] font-bold text-white tabular-nums mt-0.5">{m.v}</div>
                         <div className="mt-1.5 h-1.5 rounded-full bg-slate-800 overflow-hidden">
@@ -234,7 +234,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                     ))}
                   </div>
 
-                  <div className="pt-2 border-t border-[#24324E] flex items-center justify-between text-[11.5px] text-slate-300">
+                  <div className="pt-2 border-t border-white/15 flex items-center justify-between text-[11.5px] text-slate-300">
                     <span>Last checked: {srv.lastChecked} · Traffic: {srv.networkMbps} Mbps</span>
                     <span className="text-[#F97316] font-semibold">Open Server Details →</span>
                   </div>
@@ -334,7 +334,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                   className={`p-2.5 rounded-lg border text-[11.5px] tabular-nums ${
                     pt.anomaly
                       ? "bg-red-500/12 border-red-400/40 text-red-200"
-                      : "bg-[#0B1222] border-[#24324E] text-slate-200"
+                      : "bg-white/[0.08] border-white/15 text-slate-200"
                   }`}
                 >
                   <div className="text-[10px] text-slate-400">{pt.timestamp}</div>
@@ -401,12 +401,12 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                     />
                     <h3 className="text-[14.5px] font-bold text-white">{ag.name}</h3>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#18233C] border border-[#2C3E66] text-[10.5px] text-slate-200 font-medium">
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/12 border border-white/20 text-[10.5px] text-slate-200 font-medium">
                     {ag.status}
                   </span>
                 </div>
                 <p className="text-[12.5px] text-slate-200">{ag.role}</p>
-                <div className="px-3 py-2 rounded-lg bg-[#0B1222] border border-[#22304D] text-[11.5px] text-slate-300">
+                <div className="px-3 py-2 rounded-lg bg-white/[0.08] border border-white/15 text-[11.5px] text-slate-300">
                   {ag.method}
                 </div>
               </div>
@@ -424,7 +424,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                   key={node.id}
                   type="button"
                   onClick={() => onInspectServer(node.id)}
-                  className="text-left p-3.5 rounded-xl bg-[#0B1222] hover:bg-[#131E36] border border-[#24324E] transition-all cursor-pointer space-y-2"
+                  className="text-left p-3.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 transition-all cursor-pointer space-y-2"
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-[12px] text-white font-semibold">
@@ -446,7 +446,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                   <div className="flex flex-wrap gap-1.5 pt-0.5">
                     <span className="text-[10.5px] text-slate-400">Connects to:</span>
                     {node.dependencies.map((d) => (
-                      <span key={d} className="px-2 py-0.5 rounded bg-[#18233C] text-[10.5px] text-sky-200 font-mono">
+                      <span key={d} className="px-2 py-0.5 rounded bg-white/12 text-[10.5px] text-sky-200 font-mono">
                         {d}
                       </span>
                     ))}
@@ -514,7 +514,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-[#18233C] border border-[#2D3E63] text-sky-200">
+                      <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-white/12 border border-white/20 text-sky-200">
                         {inc.id}
                       </span>
                       <span className="text-[14px] font-bold text-white">{inc.title}</span>
@@ -561,11 +561,11 @@ export const SecondaryViews: React.FC<Props> = React.memo(
           </div>
 
           <div className="glass-card rounded-[12px] overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#24324E] flex items-center gap-2 text-[13.5px] font-semibold text-white">
+            <div className="px-4 py-3 border-b border-white/15 flex items-center gap-2 text-[13.5px] font-semibold text-white">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
               <span>Security &amp; Action History (Who Did What)</span>
             </div>
-            <div className="divide-y divide-[#1E2B45]">
+            <div className="divide-y divide-white/15">
               {data.auditTrail.map((aud) => (
                 <div key={aud.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-[12px]">
                   <div className="min-w-0">
@@ -598,7 +598,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
           />
 
           <div className="glass-card rounded-[12px] overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#24324E] flex flex-wrap items-center justify-between gap-2">
+            <div className="px-4 py-3 border-b border-white/15 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[13.5px] font-semibold text-white">
                 <Terminal className="w-4 h-4 text-[#F97316]" />
                 <span>Live Log Feed ({filteredLogs.length} lines)</span>
@@ -612,7 +612,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                     className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
                       logFilter === lvl
                         ? "bg-[#F97316] text-white"
-                        : "bg-[#162038] text-slate-300 hover:text-white"
+                        : "bg-white/10 text-slate-300 hover:text-white"
                     }`}
                   >
                     {lvl}
@@ -620,12 +620,12 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                 ))}
               </div>
             </div>
-            <div className="divide-y divide-[#1E2B45] font-mono text-[11.5px] max-h-[520px] overflow-y-auto">
+            <div className="divide-y divide-white/15 font-mono text-[11.5px] max-h-[520px] overflow-y-auto">
               {filteredLogs.map((log) => (
                 <div
                   key={log.id}
                   onClick={() => onInspectServer(log.serviceId)}
-                  className="px-4 py-2.5 hover:bg-[#17213B] flex flex-wrap items-center justify-between gap-3 cursor-pointer"
+                  className="px-4 py-2.5 hover:bg-white/[0.10] flex flex-wrap items-center justify-between gap-3 cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <span className="text-slate-400 shrink-0">{log.timestamp}</span>
@@ -679,7 +679,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                 <div className="text-[12px] text-slate-300">
                   <strong className="text-white">Proven Fix:</strong> {kb.recommendedFix}
                 </div>
-                <div className="pt-2 border-t border-[#24324E] flex justify-between text-[11px] text-slate-400 tabular-nums">
+                <div className="pt-2 border-t border-white/15 flex justify-between text-[11px] text-slate-400 tabular-nums">
                   <span>Seen {kb.occurrences} times</span>
                   <span>Avg recovery: {kb.avgMttrSec}s</span>
                 </div>
@@ -727,19 +727,19 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                 <span>Top Judge Questions (Quick Answers)</span>
               </div>
               <div className="space-y-2.5 text-[12px] text-slate-200">
-                <div className="p-3 rounded-lg bg-[#0B1222] border border-[#24324E]">
+                <div className="p-3 rounded-lg bg-white/[0.08] border border-white/15">
                   <div className="font-bold text-white">Q: Is the AI hallucinating metrics or fake fixes?</div>
                   <p className="text-slate-300 mt-0.5">
                     No. Every claim is checked against collected evidence IDs, and recovery requires 3 real HTTP 200 checks below 800ms.
                   </p>
                 </div>
-                <div className="p-3 rounded-lg bg-[#0B1222] border border-[#24324E]">
+                <div className="p-3 rounded-lg bg-white/[0.08] border border-white/15">
                   <div className="font-bold text-white">Q: What if the AI tries something risky?</div>
                   <p className="text-slate-300 mt-0.5">
                     Human Approval Gate blocks risky changes until you click Approve, plus a global Kill Switch stops all automation instantly.
                   </p>
                 </div>
-                <div className="p-3 rounded-lg bg-[#0B1222] border border-[#24324E]">
+                <div className="p-3 rounded-lg bg-white/[0.08] border border-white/15">
                   <div className="font-bold text-white">Q: Active AI Engine Right Now</div>
                   <p className="text-sky-300 mt-0.5 font-medium">
                     {data.settings.aiProvider} ({data.settings.aiModel || "gemma-4-31b-it"}) ·{" "}
@@ -783,7 +783,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
               </div>
 
               <div className="space-y-3">
-                <label className="flex items-center justify-between p-3.5 rounded-xl bg-[#0B1222] border border-[#24324E] cursor-pointer">
+                <label className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.08] border border-white/15 cursor-pointer">
                   <div>
                     <div className="text-[13px] font-semibold text-white">Hands-Free Auto-Fix Mode</div>
                     <div className="text-[11.5px] text-slate-400">
@@ -798,7 +798,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                   />
                 </label>
 
-                <label className="flex items-center justify-between p-3.5 rounded-xl bg-[#0B1222] border border-[#24324E] cursor-pointer">
+                <label className="flex items-center justify-between p-3.5 rounded-xl bg-white/[0.08] border border-white/15 cursor-pointer">
                   <div>
                     <div className="text-[13px] font-semibold text-white">Require Human Approval for Risky Fixes</div>
                     <div className="text-[11.5px] text-slate-400">
@@ -813,7 +813,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                   />
                 </label>
 
-                <div className="p-3.5 rounded-xl bg-[#0B1222] border border-[#24324E] flex items-center justify-between gap-2">
+                <div className="p-3.5 rounded-xl bg-white/[0.08] border border-white/15 flex items-center justify-between gap-2">
                   <div>
                     <div className="text-[13px] font-semibold text-white">Alert Sensitivity Level</div>
                     <div className="text-[11.5px] text-slate-400">
@@ -827,7 +827,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                         anomalySensitivity: e.target.value as SystemSettings["anomalySensitivity"],
                       })
                     }
-                    className="bg-[#162038] border border-[#2D3E63] rounded-md px-2.5 py-1.5 text-[12px] text-white"
+                    className="bg-white/10 border border-white/20 rounded-md px-2.5 py-1.5 text-[12px] text-white"
                   >
                     <option value="strict">High Sensitivity (Strict)</option>
                     <option value="standard">Balanced (Standard)</option>
@@ -914,7 +914,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
           </div>
 
           {safetyResult && (
-            <div className="p-3 rounded-lg bg-[#0B1222] border border-[#24324E] space-y-2">
+            <div className="p-3 rounded-lg bg-white/[0.08] border border-white/15 space-y-2">
               <div className="flex items-center gap-3 text-[11.5px] text-emerald-300 font-semibold">
                 <span>✓ Customer secrets hidden: {safetyResult.redactedCount}</span>
                 <span>✓ Attack commands blocked: {safetyResult.blockedCount}</span>
@@ -938,7 +938,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
             <div className="overflow-x-auto">
               <table className="w-full text-left text-[12px]">
                 <thead>
-                  <tr className="border-b border-[#24324E] text-slate-400">
+                  <tr className="border-b border-white/15 text-slate-400">
                     <th className="py-2 pr-3">Scenario Tested</th>
                     <th className="py-2 pr-3">Problem Detected</th>
                     <th className="py-2 pr-3">Fix Applied</th>
@@ -947,7 +947,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                     <th className="py-2">Result</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#1E2B45] text-slate-200">
+                <tbody className="divide-y divide-white/15 text-slate-200">
                   {evalReport.runs.map((r, idx) => (
                     <tr key={idx}>
                       <td className="py-2 pr-3 font-mono font-semibold text-white">{r.scenario}</td>
@@ -985,7 +985,7 @@ export const SecondaryViews: React.FC<Props> = React.memo(
                 key={srv.id}
                 type="button"
                 onClick={() => onInspectServer(srv.id)}
-                className="text-left p-3.5 rounded-xl bg-[#0B1222] hover:bg-[#131E36] border border-[#24324E] transition-colors cursor-pointer space-y-2"
+                className="text-left p-3.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 transition-colors cursor-pointer space-y-2"
               >
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[12.5px] font-semibold text-white">

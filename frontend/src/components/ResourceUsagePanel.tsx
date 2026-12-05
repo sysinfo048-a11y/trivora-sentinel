@@ -61,9 +61,9 @@ export const ResourceUsagePanel: React.FC<Props> = React.memo(
     return (
       <div className="glass-card rounded-[12px] flex flex-col justify-between transition-colors h-full">
         {/* Header */}
-        <div className="px-4 py-3 border-b border-[#25324D] flex items-center justify-between">
+        <div className="px-4 py-3 border-b border-white/15 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-[7px] bg-sky-500/15 border border-sky-400/35 flex items-center justify-center text-sky-300">
+            <div className="w-7 h-7 rounded-[7px] bg-sky-400/20 border border-sky-300/45 flex items-center justify-center text-sky-200">
               <Activity className="w-3.5 h-3.5" />
             </div>
             <div>
@@ -73,7 +73,7 @@ export const ResourceUsagePanel: React.FC<Props> = React.memo(
               <span className="text-emerald-300 text-[11px] font-medium ml-1.5">(Live)</span>
             </div>
           </div>
-          <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-slate-800/90 border border-slate-600/60 text-sky-200 tabular-nums font-medium">
+          <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-white/12 border border-white/20 text-sky-100 tabular-nums font-medium">
             Nuvé Store
           </span>
         </div>
@@ -88,10 +88,10 @@ export const ResourceUsagePanel: React.FC<Props> = React.memo(
 
         {/* Bottom Minor Anomalies Sub-Card */}
         <div
-          className={`mx-4 mb-4 p-3 rounded-[9px] border transition-colors ${
+          className={`mx-4 mb-4 p-3 rounded-[10px] border transition-colors ${
             anomalies.length > 0
-              ? "bg-[#191213] border-red-500/30"
-              : "bg-[#101714] border-emerald-500/25"
+              ? "bg-red-500/15 border-red-400/40"
+              : "bg-emerald-400/15 border-emerald-300/35"
           }`}
         >
           <div className="flex items-center gap-2 text-[12px] text-zinc-200">

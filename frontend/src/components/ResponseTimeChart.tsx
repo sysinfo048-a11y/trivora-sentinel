@@ -118,9 +118,9 @@ export const ResponseTimeChart: React.FC<Props> = React.memo(
     return (
       <div className="glass-card rounded-[12px] flex flex-col transition-colors">
         {/* Header */}
-        <div className="px-4 py-3 border-b border-[#25324D] flex flex-wrap items-center justify-between gap-2.5">
+        <div className="px-4 py-3 border-b border-white/15 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-[7px] bg-orange-500/15 border border-orange-400/35 flex items-center justify-center text-orange-300">
+            <div className="w-7 h-7 rounded-[7px] bg-orange-400/20 border border-orange-300/45 flex items-center justify-center text-orange-200">
               <Clock className="w-3.5 h-3.5" />
             </div>
             <div>
@@ -153,14 +153,14 @@ export const ResponseTimeChart: React.FC<Props> = React.memo(
               onClick={() =>
                 setTimeframe((prev) => (prev === "Live" ? "5m" : prev === "5m" ? "All" : "Live"))
               }
-              className="h-7 px-2.5 rounded-[6px] bg-[#16161C] hover:bg-[#1E1E26] border border-[#25252F] text-[11.5px] text-zinc-300 flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-7 px-2.5 rounded-[7px] bg-white/10 hover:bg-white/20 border border-white/20 text-[11.5px] text-white flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Calendar className="w-3 h-3 text-zinc-400" />
+              <Calendar className="w-3 h-3 text-slate-200" />
               <span>{timeframe}</span>
-              <ChevronDown className="w-3 h-3 text-zinc-500" />
+              <ChevronDown className="w-3 h-3 text-slate-300" />
             </button>
 
-            <div className="h-7 rounded-[6px] bg-[#16161C] border border-[#25252F] flex items-center overflow-hidden divide-x divide-[#25252F]">
+            <div className="h-7 rounded-[7px] bg-white/10 border border-white/20 flex items-center overflow-hidden divide-x divide-white/20">
               <button
                 type="button"
                 onClick={() => setShowArea((v) => !v)}
@@ -278,8 +278,8 @@ export const ResponseTimeChart: React.FC<Props> = React.memo(
                 const y = getLatY(t);
                 return (
                   <g key={t}>
-                    <line x1={padLeft} y1={y} x2={width - padRight} y2={y} stroke="#1B1B22" strokeWidth={1} />
-                    <text x={padLeft - 8} y={y + 3.5} textAnchor="end" className="fill-[#6B6B78] text-[10px] tabular-nums">
+                    <line x1={padLeft} y1={y} x2={width - padRight} y2={y} stroke="rgba(255,255,255,0.10)" strokeWidth={1} />
+                    <text x={padLeft - 8} y={y + 3.5} textAnchor="end" className="fill-slate-300/80 text-[10px] tabular-nums">
                       {t}ms
                     </text>
                   </g>
@@ -432,7 +432,7 @@ export const ResponseTimeChart: React.FC<Props> = React.memo(
 
           {activePoint && (
             <div
-              className="pointer-events-none absolute top-4 z-10 w-[204px] rounded-[9px] bg-[#16161D]/95 backdrop-blur-md border border-[#2C2C38] shadow-[0_12px_32px_rgba(0,0,0,0.68)] px-3 py-2.5 transition-all duration-150"
+              className="pointer-events-none absolute top-4 z-10 w-[204px] rounded-[10px] bg-slate-900/65 backdrop-blur-xl border border-white/25 shadow-[0_12px_32px_rgba(0,0,0,0.45)] px-3 py-2.5 transition-all duration-150"
               style={{
                 left: alignRight
                   ? `calc(${Math.min(80, Math.max(24, tooltipLeftPct))}% - 216px)`

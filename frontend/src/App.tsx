@@ -106,6 +106,18 @@ export function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [liveStreaming, setLiveStreaming] = useState<boolean>(true);
+  const [bgTheme, setBgTheme] = useState<"aurora" | "sunset" | "emerald">(() => {
+    const saved = localStorage.getItem("sentinel_bg_theme");
+    return saved === "sunset" || saved === "emerald" ? saved : "aurora";
+  });
+
+  const cycleTheme = () => {
+    setBgTheme((prev) => {
+      const next = prev === "aurora" ? "sunset" : prev === "sunset" ? "emerald" : "aurora";
+      localStorage.setItem("sentinel_bg_theme", next);
+      return next;
+    });
+  };
 
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [sortField, setSortField] = useState<"id" | "cpu" | "memory" | "disk">("id");
@@ -552,12 +564,27 @@ export function App() {
     );
   }
 
+  const themeClass =
+    bgTheme === "sunset"
+      ? "theme-sunset"
+      : bgTheme === "emerald"
+      ? "theme-emerald"
+      : "theme-aurora";
+
   return (
-    <div className="min-h-screen bg-[#09090B] text-zinc-100 flex overflow-x-hidden">
+    <div className={`relative min-h-screen ${themeClass} text-white flex overflow-x-hidden transition-colors duration-500`}>
+      {/* Ambient Living Mesh Backside Layer (visible behind all transparent glass panels) */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <div className="absolute inset-0 bg-mesh-dots opacity-45" />
+        <div className="animate-aura-drift absolute -top-28 -left-24 w-[460px] h-[460px] rounded-full bg-cyan-400/20 blur-[110px]" />
+        <div className="animate-aura-drift absolute top-1/3 -right-24 w-[440px] h-[440px] rounded-full bg-orange-400/20 blur-[110px]" style={{ animationDelay: "-6s" }} />
+        <div className="animate-aura-drift absolute -bottom-32 left-1/3 w-[480px] h-[480px] rounded-full bg-violet-500/22 blur-[120px]" style={{ animationDelay: "-11s" }} />
+      </div>
+
       {/* Mobile Slide-Over Navigation Drawer */}
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex bg-black/75 backdrop-blur-xs">
-          <aside className="w-[248px] h-full bg-[#0D0D10] border-r border-[#1A1A20] flex flex-col select-none">
+        <div className="fixed inset-0 z-50 md:hidden flex bg-black/55 backdrop-blur-sm">
+          <aside className="w-[248px] h-full glass-sidebar flex flex-col select-none">
             <div className="h-[52px] px-4 border-b border-[#17171C] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-6 h-6 rounded-[6px] bg-[#E85D2A] flex items-center justify-center">
@@ -647,11 +674,11 @@ export function App() {
 
       {/* Left Sidebar (Desktop) */}
       <aside
-        className={`hidden md:flex ${
+        className={`relative z-10 hidden md:flex ${
           sidebarCollapsed ? "w-[68px]" : "w-[234px]"
-        } shrink-0 bg-gradient-to-b from-[#0E162B] to-[#0A101F] border-r border-[#243252] flex-col transition-all duration-200 select-none`}
+        } shrink-0 glass-sidebar flex-col transition-all duration-200 select-none`}
       >
-        <div className="h-[54px] px-3.5 border-b border-[#202C48] flex items-center justify-between">
+        <div className="h-[54px] px-3.5 border-b border-white/15 flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-7 h-7 rounded-[7px] bg-gradient-to-br from-[#F97316] to-[#E85D2A] flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(249,115,22,0.5)]">
               <Zap className="w-3.5 h-3.5 text-white fill-white" />
@@ -688,10 +715,10 @@ export function App() {
                     key={item.key}
                     type="button"
                     onClick={() => setActiveNav(item.key)}
-                    className={`relative w-full flex items-center justify-between px-2.5 py-[7px] rounded-[7px] text-[12.5px] font-medium transition-all duration-150 cursor-pointer ${
+                    className={`relative w-full flex items-center justify-between px-2.5 py-[7px] rounded-[8px] text-[12.5px] font-medium transition-all duration-150 cursor-pointer ${
                       isActive
-                        ? "bg-[#191920] text-white border border-[#2A2A36] shadow-[0_2px_10px_rgba(0,0,0,0.3)]"
-                        : "text-[#8A8A96] hover:text-zinc-200 hover:bg-[#131318] border border-transparent hover:translate-x-0.5"
+                        ? "bg-white/15 text-white border border-white/25 shadow-[0_4px_16px_rgba(0,0,0,0.18)]"
+                        : "text-slate-200/80 hover:text-white hover:bg-white/10 border border-transparent hover:translate-x-0.5"
                     }`}
                   >
                     {isActive && (
@@ -729,10 +756,10 @@ export function App() {
                     key={item.key}
                     type="button"
                     onClick={() => setActiveNav(item.key)}
-                    className={`relative w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-[7px] text-[12.5px] font-medium transition-all duration-150 cursor-pointer ${
+                    className={`relative w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-[8px] text-[12.5px] font-medium transition-all duration-150 cursor-pointer ${
                       isActive
-                        ? "bg-[#191920] text-white border border-[#2A2A36]"
-                        : "text-[#8A8A96] hover:text-zinc-200 hover:bg-[#131318] border border-transparent hover:translate-x-0.5"
+                        ? "bg-white/15 text-white border border-white/25"
+                        : "text-slate-200/80 hover:text-white hover:bg-white/10 border border-transparent hover:translate-x-0.5"
                     }`}
                   >
                     {isActive && (
@@ -747,11 +774,11 @@ export function App() {
           </div>
         </div>
 
-        <div className="p-2.5 border-t border-[#17171C]">
+        <div className="p-2.5 border-t border-white/15">
           <button
             type="button"
             onClick={() => setActiveNav("settings")}
-            className="w-full p-2 rounded-[8px] bg-[#131317] hover:bg-[#18181D] border border-[#202027] flex items-center justify-between gap-2 transition-colors cursor-pointer"
+            className="w-full p-2 rounded-[9px] bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 flex items-center justify-between gap-2 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-6 h-6 rounded-[5px] bg-[#E85D2A] text-white text-[10.5px] font-bold flex items-center justify-center shrink-0">
@@ -769,39 +796,59 @@ export function App() {
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-w-0 bg-[#0B1120] bg-[radial-gradient(ellipse_at_top_right,rgba(249,115,22,0.14),transparent_48%),radial-gradient(ellipse_at_top_left,rgba(56,189,248,0.12),transparent_48%),radial-gradient(ellipse_at_bottom_center,rgba(99,102,241,0.08),transparent_55%)]">
-        <header className="h-[54px] px-3 sm:px-5 border-b border-[#22304C] flex items-center justify-between gap-2 sm:gap-4 bg-[#0D1528]/90 backdrop-blur-md">
+      <div className="relative z-10 flex-1 flex flex-col min-w-0">
+        <header className="h-[54px] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4 glass-topbar">
           <div className="flex items-center gap-2 flex-1 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="md:hidden w-8 h-8 rounded-[7px] bg-[#141418] border border-[#222229] text-zinc-300 flex items-center justify-center shrink-0 cursor-pointer"
+              className="md:hidden w-8 h-8 rounded-[7px] bg-white/10 border border-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer"
               aria-label="Open menu"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div className="w-full max-w-[260px] h-8 px-2.5 rounded-[7px] bg-[#121216] border border-[#212128] focus-within:border-[#3A3A46] flex items-center gap-2">
-              <Search className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+            <div className="w-full max-w-[260px] h-8 px-2.5 rounded-[8px] bg-white/[0.09] border border-white/20 focus-within:border-white/40 flex items-center gap-2">
+              <Search className="w-3.5 h-3.5 text-slate-300 shrink-0" />
               <input
                 id="sentinel-global-search"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search..."
-                className="w-full bg-transparent text-[12px] text-zinc-200 placeholder:text-[#62626D] focus:outline-none min-w-0"
+                className="w-full bg-transparent text-[12px] text-white placeholder:text-slate-300/70 focus:outline-none min-w-0"
               />
-              <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-[#1B1B22] border border-[#282832] text-[10px] text-zinc-400 shrink-0">
+              <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-white/15 border border-white/20 text-[10px] text-white shrink-0">
                 ⌘ K
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2 relative">
+            <button
+              type="button"
+              onClick={cycleTheme}
+              title="Switch transparent glass background color theme"
+              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/12 hover:bg-white/20 border border-white/25 text-[11px] font-semibold text-white transition-all cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.2)]"
+            >
+              <span
+                className={`w-2.5 h-2.5 rounded-full ${
+                  bgTheme === "sunset"
+                    ? "bg-gradient-to-r from-orange-400 to-pink-500"
+                    : bgTheme === "emerald"
+                    ? "bg-gradient-to-r from-emerald-400 to-cyan-400"
+                    : "bg-gradient-to-r from-sky-400 to-violet-400"
+                }`}
+              />
+              <span>
+                {bgTheme === "sunset" ? "Sunset Glass" : bgTheme === "emerald" ? "Emerald Glass" : "Aurora Glass"}
+              </span>
+            </button>
+
             <a
               href={storeUrl || "#"}
               target="_blank"
               rel="noreferrer"
-              className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#141418] hover:bg-[#1B1B22] border border-[#24242D] text-[11px] font-medium text-zinc-200 transition-colors"
+              className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/18 border border-white/20 text-[11px] font-medium text-white transition-colors"
             >
               <span>Nuvé. Store</span>
               <ExternalLink className="w-3 h-3 text-[#E85D2A]" />
@@ -820,7 +867,7 @@ export function App() {
               className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer ${
                 killSwitch
                   ? "bg-red-500/20 border-red-500/50 text-red-300"
-                  : "bg-[#141418] border-[#222229] text-zinc-400 hover:text-zinc-200"
+                  : "bg-white/10 border-white/20 text-zinc-400 hover:text-zinc-200"
               }`}
             >
               <span>{killSwitch ? "Kill Switch: ON" : "Kill Switch: OFF"}</span>
@@ -832,7 +879,7 @@ export function App() {
               className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
                 liveStreaming
                   ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-400"
-                  : "bg-[#141418] border-[#222229] text-zinc-400"
+                  : "bg-white/10 border-white/20 text-zinc-400"
               }`}
             >
               <span
@@ -938,7 +985,7 @@ export function App() {
                 className={`h-8 px-3 rounded-[8px] border text-[12px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                   showPitchGuide
                     ? "bg-violet-500/25 border-violet-400/60 text-violet-200 shadow-[0_0_16px_rgba(139,92,246,0.3)]"
-                    : "bg-[#162038] hover:bg-[#1D2947] border-[#2D3E63] text-violet-200"
+                    : "bg-white/10 hover:bg-white/20 border-white/20 text-violet-200"
                 }`}
                 title="Show quick step-by-step talking points for explaining to hackathon judges"
               >
@@ -949,7 +996,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setShowAiModal(true)}
-                className="h-8 px-3 rounded-[8px] bg-[#162038] hover:bg-[#1D2947] border border-[#2D3E63] text-slate-100 text-[12px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-8 px-3 rounded-[8px] bg-white/10 hover:bg-white/20 border border-white/20 text-slate-100 text-[12px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Choose AI Engine & API Key"
               >
                 <span
@@ -998,7 +1045,7 @@ export function App() {
               <button
                 type="button"
                 onClick={handleRefresh}
-                className="w-8 h-8 rounded-[8px] bg-[#162038] hover:bg-[#1D2947] border border-[#2D3E63] text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-[8px] bg-white/10 hover:bg-white/20 border border-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                 title="Refresh metrics now"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
@@ -1040,7 +1087,7 @@ export function App() {
                     text: "Click 'Fix & Restore Website Now'. Sentinel fixes the store, proves recovery with 3 checks, and generates a downloadable report.",
                   },
                 ].map((card) => (
-                  <div key={card.step} className="p-3 rounded-lg bg-[#0D1426]/85 border border-violet-400/25 space-y-1">
+                  <div key={card.step} className="p-3 rounded-lg glass-inset space-y-1">
                     <div className="font-bold text-white">{card.step}</div>
                     <p className="text-slate-300 text-[11.5px] leading-snug">{card.text}</p>
                   </div>
@@ -1111,7 +1158,7 @@ export function App() {
                 }
 
                 return (
-                  <div className="rounded-[12px] px-4 py-2.5 bg-[#101413]/90 border border-emerald-500/25 flex flex-wrap items-center justify-between gap-3">
+                  <div className="glass-card rounded-[12px] px-4 py-2.5 border-emerald-400/35 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 text-[12px]">
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
                       <span className="font-semibold text-emerald-300">Nuvé. Store is Online</span>
@@ -1222,12 +1269,12 @@ export function App() {
                       return (
                         <div
                           key={s.num}
-                          className={`px-3.5 py-2.5 rounded-[9px] border flex items-center gap-2.5 transition-all ${
+                          className={`px-3.5 py-2.5 rounded-[10px] border backdrop-blur-xl flex items-center gap-2.5 transition-all ${
                             done
-                              ? "bg-emerald-500/10 border-emerald-500/30"
+                              ? "bg-emerald-400/18 border-emerald-300/45 shadow-[0_4px_18px_rgba(16,185,129,0.16)]"
                               : active
-                              ? "bg-[#24120D] border-[#E85D2A]/60"
-                              : "bg-[#111115]/80 border-[#1E1E25]"
+                              ? "bg-orange-500/22 border-orange-400/60 shadow-[0_4px_20px_rgba(249,115,22,0.25)]"
+                              : "bg-white/[0.08] border-white/20"
                           }`}
                         >
                           <div
@@ -1368,7 +1415,7 @@ export function App() {
                         </div>
                       </div>
 
-                      <div className="px-4 py-2 bg-[#162038]/85 border-t border-[#24324E] flex items-center justify-between text-[11px]">
+                      <div className="px-4 py-2 bg-white/[0.08] border-t border-white/15 flex items-center justify-between text-[11px]">
                         <span className="text-zinc-400">{card.footer}</span>
                         <span
                           className={`px-1.5 py-0.5 rounded-[5px] text-[10.5px] font-medium tabular-nums ${
@@ -1388,7 +1435,7 @@ export function App() {
               })()}
 
               {/* Impact & Cost Extensions (using configured manual MTTR baseline) */}
-              <div className="bg-[#111116]/95 border border-[#22222B] rounded-[10px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11.5px] text-zinc-400">
+              <div className="glass-card rounded-[11px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11.5px] text-slate-200">
                 <div className="flex flex-wrap items-center gap-4 tabular-nums">
                   <span>
                     Downtime Avoided:{" "}
@@ -1434,40 +1481,40 @@ export function App() {
 
               {/* Row 3: Server Summary Table */}
               <div className="glass-card rounded-[12px] overflow-hidden">
-                <div className="px-4 py-3 border-b border-[#1C1C22] flex flex-wrap items-center justify-between gap-2">
+                <div className="px-4 py-3 border-b border-white/15 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-6 h-6 rounded-[6px] bg-[#17171C] border border-[#25252D] flex items-center justify-center text-zinc-400">
+                    <div className="w-6 h-6 rounded-[6px] bg-white/12 border border-white/20 flex items-center justify-center text-white">
                       <Monitor className="w-3.5 h-3.5" />
                     </div>
-                    <span className="text-[13px] font-medium text-zinc-100">Server Summary</span>
+                    <span className="text-[13px] font-semibold text-white">Watched Storefront Node</span>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
                     <select
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value)}
-                      className="h-7 px-2.5 rounded-[6px] bg-[#16161B] border border-[#24242C] text-[11.5px] text-zinc-300 focus:outline-none cursor-pointer"
+                      className="h-7 px-2.5 rounded-[6px] bg-white/10 border border-white/20 text-[11.5px] text-white focus:outline-none cursor-pointer"
                     >
-                      <option value="ALL">Status</option>
-                      <option value="Healthy">Healthy</option>
-                      <option value="Warning">Warning</option>
-                      <option value="Critical">Critical</option>
-                      <option value="Healing">Healing</option>
+                      <option value="ALL" className="bg-slate-900">Status</option>
+                      <option value="Healthy" className="bg-slate-900">Healthy</option>
+                      <option value="Warning" className="bg-slate-900">Warning</option>
+                      <option value="Critical" className="bg-slate-900">Critical</option>
+                      <option value="Healing" className="bg-slate-900">Healing</option>
                     </select>
 
                     <button
                       type="button"
                       onClick={() => toggleSort("cpu")}
-                      className="h-7 px-2.5 rounded-[6px] bg-[#16161B] hover:bg-[#1C1C22] border border-[#24242C] text-[11.5px] text-zinc-300 flex items-center gap-1.5 cursor-pointer"
+                      className="h-7 px-2.5 rounded-[6px] bg-white/10 hover:bg-white/18 border border-white/20 text-[11.5px] text-white flex items-center gap-1.5 cursor-pointer"
                     >
                       <span>Sort</span>
-                      <ChevronDown className="w-3 h-3 text-zinc-500" />
+                      <ChevronDown className="w-3 h-3 text-slate-300" />
                     </button>
 
                     <button
                       type="button"
                       onClick={handleRefresh}
-                      className="w-7 h-7 rounded-[6px] bg-[#16161B] hover:bg-[#1C1C22] border border-[#24242C] text-zinc-400 hover:text-zinc-100 flex items-center justify-center cursor-pointer"
+                      className="w-7 h-7 rounded-[6px] bg-white/10 hover:bg-white/18 border border-white/20 text-slate-200 hover:text-white flex items-center justify-center cursor-pointer"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
                     </button>
@@ -1475,7 +1522,7 @@ export function App() {
                     <button
                       type="button"
                       onClick={handleExportReport}
-                      className="w-7 h-7 rounded-[6px] bg-[#16161B] hover:bg-[#1C1C22] border border-[#24242C] text-zinc-400 hover:text-zinc-100 flex items-center justify-center cursor-pointer"
+                      className="w-7 h-7 rounded-[6px] bg-white/10 hover:bg-white/18 border border-white/20 text-slate-200 hover:text-white flex items-center justify-center cursor-pointer"
                       title="Export JSON report"
                     >
                       <Download className="w-3.5 h-3.5" />
@@ -1493,7 +1540,7 @@ export function App() {
                       <div
                         key={srv.id}
                         onClick={() => openServerInspect(srv.id)}
-                        className="p-4 space-y-3 hover:bg-[#15151A] cursor-pointer"
+                        className="p-4 space-y-3 hover:bg-white/15 cursor-pointer"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 font-medium text-[13px] text-zinc-100">
@@ -1578,7 +1625,7 @@ export function App() {
                           <tr
                             key={srv.id}
                             onClick={() => openServerInspect(srv.id)}
-                            className="hover:bg-[#15151A] transition-colors cursor-pointer"
+                            className="hover:bg-white/15 transition-colors cursor-pointer"
                           >
                             <td className="py-3 px-4 font-medium text-zinc-200">
                               <div className="flex items-center gap-3">
