@@ -20,8 +20,8 @@ const SegmentedBar: React.FC<{ label: string; value: number; unit?: string; warn
     return (
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-[12px]">
-          <span className="text-[#9E9EAB] font-medium">{label}</span>
-          <span className={`font-semibold tabular-nums ${toneColor}`}>
+          <span className="text-slate-100 font-semibold">{label}</span>
+          <span className={`font-bold tabular-nums ${toneColor}`}>
             {value}
             {unit}
           </span>
@@ -42,7 +42,7 @@ const SegmentedBar: React.FC<{ label: string; value: number; unit?: string; warn
                       : isWarn
                       ? "#F59E0B"
                       : "#E85D2A"
-                    : "#1E1E26",
+                    : "rgba(255,255,255,0.14)",
                   opacity: isFilled ? 0.94 : 0.85,
                 }}
               />
@@ -73,7 +73,7 @@ export const ResourceUsagePanel: React.FC<Props> = React.memo(
               <span className="text-emerald-300 text-[11px] font-medium ml-1.5">(Live)</span>
             </div>
           </div>
-          <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-white/12 border border-white/20 text-sky-100 tabular-nums font-medium">
+          <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-white tabular-nums font-semibold">
             Nuvé Store
           </span>
         </div>
@@ -113,16 +113,16 @@ export const ResourceUsagePanel: React.FC<Props> = React.memo(
                   <button
                     type="button"
                     onClick={() => onInspectAnomaly(item.serviceId)}
-                    className="w-full text-left flex items-center gap-2 text-[11.5px] text-zinc-300 hover:text-white transition-colors cursor-pointer group"
+                    className="w-full text-left flex items-center gap-2 text-[11.5px] text-slate-100 hover:text-white transition-colors cursor-pointer group"
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#E85D2A] shrink-0 group-hover:scale-125 transition-transform" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#F97316] shrink-0 group-hover:scale-125 transition-transform" />
                     <span className="truncate">{item.message}</span>
                   </button>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="mt-2 text-[11.5px] text-emerald-400/95">
+            <p className="mt-2 text-[11.5px] text-emerald-200 font-medium">
               All SLO checks nominal across CPU, memory, and speed.
             </p>
           )}

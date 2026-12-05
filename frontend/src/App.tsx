@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -20,6 +20,8 @@ import {
   Home,
   Layers,
   Menu,
+  Mic,
+  MicOff,
   Monitor,
   Moon,
   PanelLeft,
@@ -30,6 +32,8 @@ import {
   ShieldCheck,
   Sparkles,
   TrendingUp,
+  Volume2,
+  VolumeX,
   Wifi,
   X,
   Zap,
@@ -141,6 +145,26 @@ export function App() {
   const [basicUser, setBasicUser] = useState<string>("operator");
   const [basicPass, setBasicPass] = useState<string>("");
   const [actionError, setActionError] = useState<string | null>(null);
+  const [voiceListening, setVoiceListening] = useState<boolean>(false);
+  const [voiceSpeak, setVoiceSpeak] = useState<boolean>(true);
+  const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
+  const recognitionRef = useRef<any>(null);
+
+  const speakOut = useCallback(
+    (text: string) => {
+      if (!voiceSpeak || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 1.04;
+        u.pitch = 1.0;
+        window.speechSynthesis.speak(u);
+      } catch {
+        // Ignore speech synthesis errors
+      }
+    },
+    [voiceSpeak]
+  );
 
   const handleActionError = useCallback((err: any) => {
     const status = err?.response?.status;
@@ -354,6 +378,156 @@ export function App() {
       setKillSwitch(res.killSwitch);
     } catch (err) {
       handleActionError(err);
+    }
+  };
+
+  const runVoiceTranscript = useCallback(
+    async (raw: string) => {
+      const cmd = raw.toLowerCase().trim();
+      setVoiceStatus(`Heard: "${raw}"`);
+      window.setTimeout(() => setVoiceStatus((cur) => (cur === `Heard: "${raw}"` ? null : cur)), 6500);
+
+      if (cmd.includes("fix") || cmd.includes("heal") || cmd.includes("repair")) {
+        const activeInc = data?.incidents.find((i) => i.status !== "Resolved" && i.status !== "Rejected");
+        if (activeInc) {
+          const act =
+            activeInc.recommendedActions.find((a) => a.status === "recommended")?.id ??
+            activeInc.recommendedActions[0]?.id ??
+            "reset_state";
+          setVoiceStatus(`Voice Fix: Healing ${activeInc.title}...`);
+          speakOut("Fixing Nuvé website now and verifying health.");
+          await api.remediateIncident(activeInc.id, { actionId: act, approvedByHuman: true });
+          await loadDashboard();
+        } else {
+          setVoiceStatus("Voice Fix: Restoring store healthy...");
+          speakOut("Storefront is healthy. Running clean reset.");
+          await api.demoControl({ reset: true });
+          await loadDashboard();
+        }
+        return;
+      }
+      if (cmd.includes("reset") || cmd.includes("restore") || cmd.includes("clean")) {
+        speakOut("Restoring Nuvé storefront to healthy baseline.");
+        await api.demoControl({ reset: true });
+        await loadDashboard();
+        return;
+      }
+      if (cmd.includes("cpu") || cmd.includes("spike")) {
+        speakOut("Spiking storefront CPU to 95 percent.");
+        await api.demoControl({ cpu_pct: 95 });
+        await loadDashboard();
+        return;
+      }
+      if (cmd.includes("crash") || cmd.includes("take down") || cmd.includes("down")) {
+        speakOut("Simulating 503 storefront crash.");
+        await api.demoCrash();
+        await loadDashboard();
+        return;
+      }
+      if (cmd.includes("slow")) {
+        speakOut("Injecting slow website delay.");
+        await api.demoSlow();
+        await loadDashboard();
+        return;
+      }
+      if (cmd.includes("stuck") || cmd.includes("freeze")) {
+        speakOut("Injecting website freeze timeout.");
+        await api.demoStuck();
+        await loadDashboard();
+        return;
+      }
+      if (cmd.includes("leak") || cmd.includes("memory")) {
+        speakOut("Starting gradual memory leak simulation.");
+        await api.simulateFailure({ scenario: "memory_leak" });
+        await loadDashboard();
+        return;
+      }
+      if (cmd.includes("slider") || cmd.includes("control panel")) {
+        speakOut("Opening Judge Telemetry Sliders.");
+        window.open("/control", "_blank", "noreferrer");
+        return;
+      }
+      if (cmd.includes("theme") || cmd.includes("sunset") || cmd.includes("emerald") || cmd.includes("aurora")) {
+        cycleTheme();
+        speakOut("Switching glass background theme.");
+        return;
+      }
+      if (cmd.includes("alert") || cmd.includes("incident") || cmd.includes("problem")) {
+        setActiveNav("alerts-incidents");
+        speakOut("Showing problems and alerts.");
+        return;
+      }
+      if (cmd.includes("server") || cmd.includes("website") || cmd.includes("node")) {
+        setActiveNav("servers");
+        speakOut("Opening watched website node.");
+        return;
+      }
+      if (cmd.includes("agent") || cmd.includes("team")) {
+        setActiveNav("ai-agents");
+        speakOut("Opening the 4 AI agents view.");
+        return;
+      }
+      if (cmd.includes("guide") || cmd.includes("script") || cmd.includes("pitch")) {
+        setShowPitchGuide((v) => !v);
+        speakOut("Toggling judge presentation script.");
+        return;
+      }
+      if (cmd.includes("dashboard") || cmd.includes("overview") || cmd.includes("home")) {
+        setActiveNav("dashboard");
+        speakOut("Returning to live overview.");
+        return;
+      }
+
+      try {
+        const res = await api.chat(raw);
+        setVoiceStatus(`TRIVORA: ${res.reply}`);
+        speakOut(res.reply);
+      } catch {
+        speakOut("Could not reach Trivora chat.");
+      }
+    },
+    [data, loadDashboard, speakOut]
+  );
+
+  const toggleVoiceControl = () => {
+    const SpeechRec =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setActionError("Voice control requires Chrome or Edge browser SpeechRecognition support.");
+      window.setTimeout(() => setActionError(null), 5000);
+      return;
+    }
+    if (voiceListening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setVoiceListening(false);
+      return;
+    }
+    try {
+      const rec = new SpeechRec();
+      rec.lang = "en-US";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onstart = () => {
+        setVoiceListening(true);
+        setVoiceStatus('Listening... Try "Fix website", "Spike CPU", "Show alerts", or "Switch theme"');
+      };
+      rec.onresult = (event: any) => {
+        const transcript = event?.results?.[0]?.[0]?.transcript || "";
+        if (transcript) {
+          runVoiceTranscript(transcript);
+        }
+      };
+      rec.onerror = (ev: any) => {
+        setVoiceListening(false);
+        setVoiceStatus(`Voice error: ${ev?.error || "mic unavailable"}`);
+      };
+      rec.onend = () => {
+        setVoiceListening(false);
+      };
+      recognitionRef.current = rec;
+      rec.start();
+    } catch {
+      setVoiceListening(false);
     }
   };
 
@@ -826,6 +1000,29 @@ export function App() {
           <div className="flex items-center gap-2 relative">
             <button
               type="button"
+              onClick={toggleVoiceControl}
+              title='Voice Commands ("Fix website", "Spike CPU", "Show alerts", "Restore clean")'
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-all cursor-pointer ${
+                voiceListening
+                  ? "bg-rose-500/30 border-rose-300 text-white animate-pulse shadow-[0_0_16px_rgba(244,63,94,0.45)]"
+                  : "bg-white/12 hover:bg-white/22 border-white/25 text-white"
+              }`}
+            >
+              {voiceListening ? <Mic className="w-3.5 h-3.5 text-rose-200" /> : <MicOff className="w-3.5 h-3.5 text-sky-200" />}
+              <span className="hidden sm:inline">{voiceListening ? "Listening..." : "Voice"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setVoiceSpeak((v) => !v)}
+              title={voiceSpeak ? "Voice Reply ON (click to mute)" : "Voice Reply Muted (click to unmute)"}
+              className="hidden sm:flex w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white items-center justify-center cursor-pointer"
+            >
+              {voiceSpeak ? <Volume2 className="w-3.5 h-3.5 text-emerald-300" /> : <VolumeX className="w-3.5 h-3.5 text-slate-300" />}
+            </button>
+
+            <button
+              type="button"
               onClick={cycleTheme}
               title="Switch transparent glass background color theme"
               className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/12 hover:bg-white/20 border border-white/25 text-[11px] font-semibold text-white transition-all cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.2)]"
@@ -866,8 +1063,8 @@ export function App() {
               title="Toggle global automation kill switch (SENTINEL_KILL_SWITCH)"
               className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer ${
                 killSwitch
-                  ? "bg-red-500/20 border-red-500/50 text-red-300"
-                  : "bg-white/10 border-white/20 text-zinc-400 hover:text-zinc-200"
+                  ? "bg-red-500/25 border-red-400/60 text-red-100"
+                  : "bg-white/12 border-white/20 text-slate-100 hover:bg-white/20"
               }`}
             >
               <span>{killSwitch ? "Kill Switch: ON" : "Kill Switch: OFF"}</span>
@@ -956,6 +1153,21 @@ export function App() {
         </header>
 
         <main className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4">
+          {voiceStatus && (
+            <div className="glass-card rounded-[10px] px-4 py-2 border-sky-400/50 flex items-center justify-between gap-3 text-[12px] text-white">
+              <div className="flex items-center gap-2">
+                <Mic className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                <span>{voiceStatus}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVoiceStatus(null)}
+                className="text-slate-300 hover:text-white text-xs cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-[21px] font-bold tracking-tight text-white">
@@ -1531,7 +1743,7 @@ export function App() {
                 </div>
 
                 {/* Mobile Server Cards */}
-                <div className="md:hidden divide-y divide-[#18181E]">
+                <div className="md:hidden divide-y divide-white/15">
                   {filteredServers.map((srv) => {
                     const isCrit = srv.status === "Critical";
                     const isWarn = srv.status === "Warning";
@@ -1569,7 +1781,7 @@ export function App() {
                             {srv.status}
                           </span>
                         </div>
-                        <div className="grid grid-cols-4 gap-2 text-[11.5px] bg-[#0D0D10] p-2.5 rounded-lg border border-[#1B1B22]">
+                        <div className="grid grid-cols-4 gap-2 text-[11.5px] glass-inset p-2.5 rounded-lg">
                           <div>
                             <div className="text-[10px] text-zinc-500">CPU</div>
                             <div className="font-semibold tabular-nums">{srv.cpu}%</div>
@@ -1595,7 +1807,7 @@ export function App() {
                 <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-[#1A1A20] text-[11.5px] font-medium text-[#70707C]">
+                      <tr className="border-b border-white/15 text-[11.5px] font-semibold text-slate-200">
                         <th className="py-2.5 px-4">
                           <button
                             type="button"
@@ -1616,7 +1828,7 @@ export function App() {
                         <th className="py-2.5 px-4 text-right">AI Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#18181E] text-[12px]">
+                    <tbody className="divide-y divide-white/15 text-[12px]">
                       {filteredServers.map((srv) => {
                         const isCrit = srv.status === "Critical";
                         const isWarn = srv.status === "Warning";
@@ -1672,12 +1884,12 @@ export function App() {
                               <MiniEqualizer value={srv.disk} />
                               {srv.disk}%
                             </td>
-                            <td className="py-3 px-3 text-zinc-200 tabular-nums">
+                            <td className="py-3 px-3 text-white tabular-nums">
                               {srv.networkMbps}{" "}
-                              <span className="text-[11px] text-zinc-500">Mbps</span>
+                              <span className="text-[11px] text-slate-200">Mbps</span>
                             </td>
-                            <td className="py-3 px-3 text-zinc-200 tabular-nums">
-                              {srv.responseMs} <span className="text-[11px] text-zinc-500">ms</span>
+                            <td className="py-3 px-3 text-white tabular-nums">
+                              {srv.responseMs} <span className="text-[11px] text-slate-200">ms</span>
                             </td>
                             <td className="py-3 px-4 text-right">
                               <button
@@ -1686,10 +1898,10 @@ export function App() {
                                   e.stopPropagation();
                                   openServerInspect(srv.id);
                                 }}
-                                className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+                                className={`px-3 py-1 rounded-md text-[11.5px] font-semibold transition-colors cursor-pointer ${
                                   isCrit || isWarn || isHeal
-                                    ? "bg-[#24120D] text-[#F97316] border border-[#5B2516] hover:bg-[#321811]"
-                                    : "bg-[#17171D] text-zinc-400 hover:text-zinc-100 border border-[#24242D]"
+                                    ? "bg-orange-500/25 text-orange-100 border border-orange-400/60 hover:bg-orange-500/35"
+                                    : "bg-white/12 text-white hover:bg-white/22 border border-white/25"
                                 }`}
                               >
                                 {isCrit || isWarn || isHeal ? "Fix Website" : "Details"}

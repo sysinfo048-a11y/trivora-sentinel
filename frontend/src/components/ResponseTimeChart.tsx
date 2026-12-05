@@ -248,7 +248,7 @@ export const ResponseTimeChart: React.FC<Props> = React.memo(
               )}
             </button>
           </div>
-          <span className="text-[10.5px] text-slate-400">Left: Page speed (ms) · Right: Server load (%)</span>
+          <span className="text-[11px] text-slate-200 font-medium">Left: Page speed (ms) · Right: Server load (%)</span>
         </div>
 
         {/* SVG Canvas */}
@@ -279,7 +279,7 @@ export const ResponseTimeChart: React.FC<Props> = React.memo(
                 return (
                   <g key={t}>
                     <line x1={padLeft} y1={y} x2={width - padRight} y2={y} stroke="rgba(255,255,255,0.10)" strokeWidth={1} />
-                    <text x={padLeft - 8} y={y + 3.5} textAnchor="end" className="fill-slate-300/80 text-[10px] tabular-nums">
+                    <text x={padLeft - 8} y={y + 3.5} textAnchor="end" className="fill-slate-200 text-[10px] tabular-nums">
                       {t}ms
                     </text>
                   </g>
@@ -295,7 +295,7 @@ export const ResponseTimeChart: React.FC<Props> = React.memo(
                     x={width - padRight + 7}
                     y={y + 3.5}
                     textAnchor="start"
-                    className="fill-[#5B6878] text-[9.5px] tabular-nums"
+                    className="fill-slate-200 text-[10px] font-medium tabular-nums"
                   >
                     {pct}%
                   </text>

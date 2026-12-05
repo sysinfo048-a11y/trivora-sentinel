@@ -3,6 +3,8 @@ import {
   Bot,
   KeyRound,
   MessageSquare,
+  Mic,
+  MicOff,
   Send,
   Sparkles,
   X,
@@ -43,6 +45,7 @@ export const TrivoraChat: React.FC<Props> = ({
 
   const [input, setInput] = useState<string>("");
   const [busy, setBusy] = useState<boolean>(false);
+  const [micActive, setMicActive] = useState<boolean>(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: "welcome",
@@ -139,9 +142,9 @@ export const TrivoraChat: React.FC<Props> = ({
           </span>
         </button>
       ) : (
-        <div className="w-[calc(100vw-24px)] sm:w-[400px] h-[75vh] sm:h-[520px] max-h-[560px] rounded-[12px] bg-[#101014] border border-[#262630] shadow-[0_20px_60px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden">
+        <div className="w-[calc(100vw-24px)] sm:w-[400px] h-[75vh] sm:h-[520px] max-h-[560px] rounded-[14px] glass-card shadow-[0_20px_60px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden">
           {/* Header */}
-          <div className="px-4 py-3 bg-[#141419] border-b border-[#22222B] flex items-center justify-between">
+          <div className="px-4 py-3 bg-white/[0.08] border-b border-white/15 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="w-7 h-7 rounded-[7px] bg-[#E85D2A] flex items-center justify-center">
                 <Sparkles className="w-4 h-4 text-white" />
@@ -339,15 +342,42 @@ export const TrivoraChat: React.FC<Props> = ({
               e.preventDefault();
               sendMessage();
             }}
-            className="p-3 border-t border-[#1E1E26] bg-[#121217] flex items-center gap-2"
+            className="p-3 border-t border-white/15 bg-white/[0.06] flex items-center gap-2"
           >
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask TRIVORA about incidents, logs, or recovery..."
-              className="flex-1 h-9 px-3 rounded-[7px] bg-[#0A0A0D] border border-[#24242E] text-[12px] text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#E85D2A]"
+              placeholder="Ask or speak to TRIVORA..."
+              className="flex-1 h-9 px-3 rounded-[7px] bg-slate-950/55 border border-white/20 text-[12px] text-white placeholder:text-slate-300/70 focus:outline-none focus:border-[#E85D2A]"
             />
+            <button
+              type="button"
+              onClick={() => {
+                const SpeechRec =
+                  (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+                if (!SpeechRec || micActive) return;
+                const rec = new SpeechRec();
+                rec.lang = "en-US";
+                rec.interimResults = false;
+                rec.onstart = () => setMicActive(true);
+                rec.onresult = (ev: any) => {
+                  const t = ev?.results?.[0]?.[0]?.transcript;
+                  if (t) sendMessage(t);
+                };
+                rec.onerror = () => setMicActive(false);
+                rec.onend = () => setMicActive(false);
+                rec.start();
+              }}
+              title="Speak question to TRIVORA"
+              className={`w-9 h-9 rounded-[7px] border flex items-center justify-center cursor-pointer ${
+                micActive
+                  ? "bg-rose-500/35 border-rose-300 text-white animate-pulse"
+                  : "bg-white/12 hover:bg-white/20 border-white/20 text-sky-200"
+              }`}
+            >
+              {micActive ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
+            </button>
             <button
               type="submit"
               disabled={busy || !input.trim()}
