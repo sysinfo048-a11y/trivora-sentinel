@@ -62,6 +62,7 @@ class ResponseSeriesPoint(BaseModel):
     timestamp: str
     latencyMs: int
     memoryPct: int
+    cpuPct: int = 0
     anomaly: bool = False
     anomalyReason: Optional[str] = None
 

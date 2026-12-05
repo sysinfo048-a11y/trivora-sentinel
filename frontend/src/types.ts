@@ -28,6 +28,7 @@ export interface ResponseSeriesPoint {
   timestamp: string;
   latencyMs: number;
   memoryPct: number;
+  cpuPct?: number;
   anomaly: boolean;
   anomalyReason?: string | null;
 }

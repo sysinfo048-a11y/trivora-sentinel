@@ -885,7 +885,7 @@ async def stream() -> StreamingResponse:
     async def gen():
         while True:
             yield f"data: {json.dumps(ui_adapter.snapshot().model_dump(), default=str)}\n\n"
-            await asyncio.sleep(2)
+            await asyncio.sleep(1.0)
 
     return StreamingResponse(
         gen(),

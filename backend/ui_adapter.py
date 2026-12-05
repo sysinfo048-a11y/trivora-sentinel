@@ -418,15 +418,25 @@ def _series() -> list[ResponseSeriesPoint]:
     out: list[ResponseSeriesPoint] = []
     for idx, s in enumerate(samples):
         mem = _i(s.get("mem_pct"))
-        anomaly = mem >= runtime.mem_warn_pct
+        cpu = _i(s.get("cpu_pct"))
+        lat = _i(s.get("latency_ms"))
+        anomaly = mem >= runtime.mem_warn_pct or cpu >= 80 or lat >= 800
+        reason = None
+        if mem >= runtime.mem_warn_pct:
+            reason = f"memory {mem}% at or above {runtime.mem_warn_pct:.0f}% threshold"
+        elif cpu >= 80:
+            reason = f"CPU {cpu}% at or above 80% threshold"
+        elif lat >= 800:
+            reason = f"latency {lat}ms exceeded 800ms SLO"
         out.append(
             ResponseSeriesPoint(
                 label=_clock(s.get("ts")) if idx % 5 == 0 or idx == len(samples) - 1 else "",
                 timestamp=_clock(s.get("ts")),
-                latencyMs=_i(s.get("latency_ms")),
+                latencyMs=lat,
                 memoryPct=mem,
+                cpuPct=cpu,
                 anomaly=anomaly,
-                anomalyReason=f"memory {mem}% at or above {runtime.mem_warn_pct:.0f}% threshold" if anomaly else None,
+                anomalyReason=reason,
             )
         )
     return out

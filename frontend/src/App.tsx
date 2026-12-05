@@ -173,18 +173,46 @@ export function App() {
       .catch(() => {});
   }, [loadDashboard]);
 
-  // Poll live Nuvé. status every 1.5s so outage alerts pop up immediately
+  // Real-time SSE telemetry stream (1s server push) with automatic polling fallback
   useEffect(() => {
     if (!liveStreaming) return;
-    const timer = window.setInterval(async () => {
-      try {
-        const snap = await api.getDashboard();
-        setData(snap);
-      } catch {
-        // Ignore transient poll hiccups
-      }
-    }, 1500);
-    return () => window.clearInterval(timer);
+    let es: EventSource | null = null;
+    let fallbackTimer: number | null = null;
+
+    const startFallbackPoll = () => {
+      if (fallbackTimer !== null) return;
+      fallbackTimer = window.setInterval(async () => {
+        try {
+          const snap = await api.getDashboard();
+          setData(snap);
+        } catch {
+          // Ignore transient poll hiccups
+        }
+      }, 1500);
+    };
+
+    try {
+      es = new EventSource("/api/stream");
+      es.onmessage = (ev) => {
+        try {
+          const snap = JSON.parse(ev.data) as DashboardSnapshot;
+          setData(snap);
+          setLoadError(null);
+        } catch {
+          // Ignore malformed SSE tick
+        }
+      };
+      es.onerror = () => {
+        startFallbackPoll();
+      };
+    } catch {
+      startFallbackPoll();
+    }
+
+    return () => {
+      es?.close();
+      if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
+    };
   }, [liveStreaming]);
 
   useEffect(() => {
@@ -646,14 +674,17 @@ export function App() {
                     key={item.key}
                     type="button"
                     onClick={() => setActiveNav(item.key)}
-                    className={`w-full flex items-center justify-between px-2.5 py-[7px] rounded-[7px] text-[12.5px] font-medium transition-colors cursor-pointer ${
+                    className={`relative w-full flex items-center justify-between px-2.5 py-[7px] rounded-[7px] text-[12.5px] font-medium transition-all duration-150 cursor-pointer ${
                       isActive
-                        ? "bg-[#17171C] text-white border border-[#25252D]"
-                        : "text-[#8A8A96] hover:text-zinc-200 hover:bg-[#131317] border border-transparent"
+                        ? "bg-[#191920] text-white border border-[#2A2A36] shadow-[0_2px_10px_rgba(0,0,0,0.3)]"
+                        : "text-[#8A8A96] hover:text-zinc-200 hover:bg-[#131318] border border-transparent hover:translate-x-0.5"
                     }`}
                   >
+                    {isActive && (
+                      <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-r-full bg-[#E85D2A] shadow-[0_0_8px_#E85D2A]" />
+                    )}
                     <span className="flex items-center gap-2.5 min-w-0">
-                      <Icon className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-[#71717D]"}`} />
+                      <Icon className={`w-4 h-4 shrink-0 transition-colors ${isActive ? "text-[#F97316]" : "text-[#71717D]"}`} />
                       {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                     </span>
                     {!sidebarCollapsed &&
@@ -684,13 +715,16 @@ export function App() {
                     key={item.key}
                     type="button"
                     onClick={() => setActiveNav(item.key)}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-[7px] text-[12.5px] font-medium transition-colors cursor-pointer ${
+                    className={`relative w-full flex items-center gap-2.5 px-2.5 py-[7px] rounded-[7px] text-[12.5px] font-medium transition-all duration-150 cursor-pointer ${
                       isActive
-                        ? "bg-[#17171C] text-white border border-[#25252D]"
-                        : "text-[#8A8A96] hover:text-zinc-200 hover:bg-[#131317] border border-transparent"
+                        ? "bg-[#191920] text-white border border-[#2A2A36]"
+                        : "text-[#8A8A96] hover:text-zinc-200 hover:bg-[#131318] border border-transparent hover:translate-x-0.5"
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0 text-[#71717D]" />
+                    {isActive && (
+                      <span className="absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-r-full bg-[#E85D2A] shadow-[0_0_8px_#E85D2A]" />
+                    )}
+                    <Icon className={`w-4 h-4 shrink-0 transition-colors ${isActive ? "text-[#F97316]" : "text-[#71717D]"}`} />
                     {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                   </button>
                 );
@@ -945,6 +979,7 @@ export function App() {
             </div>
           </div>
 
+          <div key={activeNav} className="animate-view-enter space-y-4">
           {activeNav !== "dashboard" ? (
             <SecondaryViews
               tab={activeNav}
@@ -1149,19 +1184,36 @@ export function App() {
                 );
               })()}
 
-              {/* Row 1: 4 Vibrant KPI Cards with Top Glow & Sparklines */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                {[
+              {/* Row 1: 4 Vibrant KPI Cards with Live Data Sparklines */}
+              {(() => {
+                const pts = data.responseTimeSeries.slice(-10);
+                const toSpark = (vals: number[], floor = 100) => {
+                  if (vals.length < 2) return "M2,16 L25,15 L50,15 L75,14 L98,14";
+                  const max = Math.max(floor, ...vals);
+                  const min = Math.min(0, ...vals);
+                  const span = Math.max(1, max - min);
+                  return vals
+                    .map((v, i) => {
+                      const x = 2 + (i / (vals.length - 1)) * 96;
+                      const y = 22 - ((v - min) / span) * 18;
+                      return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+                    })
+                    .join(" ");
+                };
+                const cpuSpark = toSpark(pts.map((p) => p.cpuPct ?? data.kpis.avgCpuLoad), 100);
+                const memSpark = toSpark(pts.map((p) => p.memoryPct), 100);
+                const latSpark = toSpark(pts.map((p) => p.latencyMs), 250);
+                const cards = [
                   {
                     title: "Active Websites",
                     icon: Server,
                     value: String(data.kpis.activeServers),
                     unit: "Store",
-                    footer: "Watched live",
-                    delta: data.kpis.activeServersDelta,
-                    positive: true,
+                    footer: `Uptime ${data.kpis.globalUptime}%`,
+                    delta: data.servers[0]?.status ?? "Healthy",
+                    positive: data.servers[0]?.status === "Healthy",
                     accent: "#22C55E",
-                    spark: "M2,18 L18,16 L34,17 L50,15 L66,16 L82,14 L98,15",
+                    spark: latSpark,
                   },
                   {
                     title: "CPU Usage",
@@ -1170,9 +1222,9 @@ export function App() {
                     unit: "",
                     footer: "Live reading",
                     delta: data.kpis.avgCpuDelta,
-                    positive: data.kpis.avgCpuLoad < 70,
+                    positive: data.kpis.avgCpuLoad < 75,
                     accent: "#E85D2A",
-                    spark: "M2,20 L18,15 L34,18 L50,11 L66,14 L82,9 L98,12",
+                    spark: cpuSpark,
                   },
                   {
                     title: "Memory Used",
@@ -1183,20 +1235,23 @@ export function App() {
                     delta: data.kpis.memoryDelta,
                     positive: data.kpis.memoryUsage < 75,
                     accent: "#38BDF8",
-                    spark: "M2,22 L18,19 L34,20 L50,16 L66,15 L82,13 L98,14",
+                    spark: memSpark,
                   },
                   {
-                    title: "Website Traffic",
+                    title: "Response Speed",
                     icon: Wifi,
-                    value: String(data.kpis.networkMbps),
-                    unit: "Mbps",
-                    footer: "Live speed",
-                    delta: data.kpis.networkDelta,
-                    positive: true,
+                    value: String(data.servers[0]?.responseMs ?? 0),
+                    unit: "ms",
+                    footer: `${data.kpis.networkMbps} Mbps traffic`,
+                    delta: (data.servers[0]?.responseMs ?? 0) < 800 ? "SLO OK" : "Slow",
+                    positive: (data.servers[0]?.responseMs ?? 0) < 800,
                     accent: "#818CF8",
-                    spark: "M2,19 L18,14 L34,16 L50,12 L66,15 L82,10 L98,11",
+                    spark: latSpark,
                   },
-                ].map((card) => {
+                ];
+                return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {cards.map((card) => {
                   const Icon = card.icon;
                   return (
                     <div
@@ -1259,6 +1314,8 @@ export function App() {
                   );
                 })}
               </div>
+                );
+              })()}
 
               {/* Impact & Cost Extensions (using configured manual MTTR baseline) */}
               <div className="bg-[#111116]/95 border border-[#22222B] rounded-[10px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11.5px] text-zinc-400">
@@ -1289,6 +1346,7 @@ export function App() {
                 <div className="lg:col-span-8">
                   <ResponseTimeChart
                     data={data.responseTimeSeries}
+                    liveStreaming={liveStreaming}
                     onSelectAnomaly={() => {
                       const topInc = data.incidents[0];
                       if (topInc) openIncidentInspect(topInc);
@@ -1529,6 +1587,7 @@ export function App() {
               </div>
             </>
           )}
+          </div>
         </main>
       </div>
 

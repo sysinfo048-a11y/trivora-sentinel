@@ -28,7 +28,7 @@ interface Props {
   onRefreshDashboard: () => Promise<void>;
 }
 
-export const SecondaryViews: React.FC<Props> = ({
+export const SecondaryViews: React.FC<Props> = React.memo(({
   tab,
   data,
   onInspectIncident,
@@ -71,6 +71,105 @@ export const SecondaryViews: React.FC<Props> = ({
     const res = await api.demoSafetyTest();
     setSafetyResult(res);
   };
+
+  if (tab === "servers") {
+    return (
+      <div className="space-y-4">
+        <div className="bg-[#111116]/95 border border-[#22222B] rounded-[11px] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-[15px] font-semibold text-white">Managed Infrastructure &amp; Store Nodes</h2>
+            <p className="text-[12px] text-zinc-400 mt-0.5">
+              Live process telemetry sampled every {1.5}s directly from Nuvé. Storefront endpoints.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <a
+              href="/control"
+              target="_blank"
+              rel="noreferrer"
+              className="px-3 py-1.5 rounded-lg bg-[#161922] hover:bg-[#1F2432] border border-[#2D3648] text-sky-300 text-[12px] font-medium flex items-center gap-1.5 transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-sky-400" />
+              <span>Judge Control Sliders</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => onSimulate("memory_leak")}
+              className="px-3 py-1.5 rounded-lg bg-[#24120D] hover:bg-[#321811] border border-[#5B2516] text-[#F97316] text-[12px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>Inject Fault</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {data.servers.map((srv) => {
+            const isCrit = srv.status === "Critical";
+            const isWarn = srv.status === "Warning" || srv.status === "Healing";
+            return (
+              <div
+                key={srv.id}
+                onClick={() => onInspectServer(srv.id)}
+                className="bg-[#111116]/95 hover:bg-[#15151C] border border-[#22222B] hover:border-[#353545] rounded-[12px] p-5 space-y-4 transition-all cursor-pointer shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full ${
+                          isCrit ? "bg-red-500 animate-ping" : isWarn ? "bg-amber-400 animate-pulse" : "bg-emerald-400"
+                        }`}
+                      />
+                      <h3 className="text-[15px] font-semibold text-white">
+                        {srv.flag} {srv.name} <span className="font-mono text-xs text-zinc-400">({srv.id})</span>
+                      </h3>
+                    </div>
+                    <p className="text-[12px] text-zinc-400 mt-1">
+                      {srv.role} · {srv.region} · Release <code className="text-zinc-300">{srv.version}</code>
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border ${
+                      isCrit
+                        ? "bg-red-500/15 text-red-400 border-red-500/30"
+                        : isWarn
+                        ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                        : "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                    }`}
+                  >
+                    {srv.status}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-4 gap-2.5">
+                  {[
+                    { k: "CPU", v: `${srv.cpu}%`, pct: srv.cpu, accent: srv.cpu >= 80 ? "#EF4444" : "#E85D2A" },
+                    { k: "Memory", v: `${srv.memory}%`, pct: srv.memory, accent: srv.memory >= 75 ? "#F59E0B" : "#38BDF8" },
+                    { k: "Disk", v: `${srv.disk}%`, pct: srv.disk, accent: "#818CF8" },
+                    { k: "Latency", v: `${srv.responseMs}ms`, pct: Math.min(100, Math.round(srv.responseMs / 25)), accent: srv.responseMs >= 800 ? "#EF4444" : "#10B981" },
+                  ].map((m) => (
+                    <div key={m.k} className="p-2.5 rounded-lg bg-[#0B0B0F] border border-[#1E1E27]">
+                      <div className="text-[10.5px] text-zinc-500">{m.k}</div>
+                      <div className="text-[15px] font-bold text-white tabular-nums mt-0.5">{m.v}</div>
+                      <div className="mt-1.5 h-1 rounded-full bg-[#1D1D26] overflow-hidden">
+                        <div className="h-full rounded-full transition-all duration-300" style={{ width: `${Math.min(100, Math.max(4, m.pct))}%`, backgroundColor: m.accent }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="pt-2 border-t border-[#1D1D25] flex items-center justify-between text-[11.5px] text-zinc-400">
+                  <span>Last probe: {srv.lastChecked} · {srv.networkMbps} Mbps</span>
+                  <span className="text-[#E85D2A] font-medium">Inspect Node →</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   if (tab === "ai-agents") {
     const agents = [
@@ -720,4 +819,4 @@ export const SecondaryViews: React.FC<Props> = ({
       </div>
     </div>
   );
-};
+});
