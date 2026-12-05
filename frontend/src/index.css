@@ -71,40 +71,46 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 16px 38px rgba(4, 9, 26, 0.42);
 }
 
-/* Vivid Animated Color Mesh Backside Themes */
-.theme-aurora {
-  background-color: #10193b;
+/* Studio Silk Backside Themes (clean diagonal lighting + subtle hairline blueprint) */
+.theme-velvet {
+  background-color: #080d1b;
   background-image:
-    radial-gradient(at 8% 12%, rgba(56, 189, 248, 0.55) 0px, transparent 48%),
-    radial-gradient(at 88% 14%, rgba(249, 115, 22, 0.45) 0px, transparent 45%),
-    radial-gradient(at 65% 78%, rgba(168, 85, 247, 0.48) 0px, transparent 50%),
-    radial-gradient(at 18% 84%, rgba(16, 185, 129, 0.32) 0px, transparent 48%),
-    linear-gradient(135deg, #0f1738 0%, #172554 50%, #1e1b4b 100%);
+    radial-gradient(120% 70% at 15% -10%, rgba(59, 130, 246, 0.34) 0%, transparent 58%),
+    radial-gradient(90% 60% at 92% 105%, rgba(249, 115, 22, 0.22) 0%, transparent 55%),
+    linear-gradient(145deg, #070b17 0%, #0e1735 52%, #0a1026 100%);
 }
 
-.theme-sunset {
-  background-color: #261036;
+.theme-cosmos {
+  background-color: #0a0818;
   background-image:
-    radial-gradient(at 12% 15%, rgba(251, 146, 60, 0.52) 0px, transparent 48%),
-    radial-gradient(at 86% 18%, rgba(236, 72, 153, 0.48) 0px, transparent 46%),
-    radial-gradient(at 70% 82%, rgba(56, 189, 248, 0.38) 0px, transparent 50%),
-    radial-gradient(at 20% 80%, rgba(139, 92, 246, 0.42) 0px, transparent 48%),
-    linear-gradient(135deg, #240f36 0%, #3b1448 52%, #1e1b4b 100%);
+    radial-gradient(110% 70% at 85% -5%, rgba(139, 92, 246, 0.36) 0%, transparent 56%),
+    radial-gradient(85% 55% at 10% 95%, rgba(56, 189, 248, 0.22) 0%, transparent 54%),
+    linear-gradient(145deg, #090716 0%, #171038 50%, #0d0d29 100%);
 }
 
-.theme-emerald {
-  background-color: #07242b;
+.theme-oceanic {
+  background-color: #06131f;
   background-image:
-    radial-gradient(at 14% 16%, rgba(16, 185, 129, 0.5) 0px, transparent 48%),
-    radial-gradient(at 86% 15%, rgba(56, 189, 248, 0.48) 0px, transparent 46%),
-    radial-gradient(at 68% 82%, rgba(99, 102, 241, 0.42) 0px, transparent 50%),
-    radial-gradient(at 16% 84%, rgba(245, 158, 11, 0.28) 0px, transparent 46%),
-    linear-gradient(135deg, #07222b 0%, #0b333c 50%, #102a45 100%);
+    radial-gradient(115% 68% at 20% -8%, rgba(6, 182, 212, 0.30) 0%, transparent 56%),
+    radial-gradient(88% 58% at 88% 100%, rgba(16, 185, 129, 0.22) 0%, transparent 54%),
+    linear-gradient(145deg, #05111b 0%, #092539 50%, #0a1a32 100%);
 }
 
-.bg-mesh-dots {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
-  background-size: 26px 26px;
+.theme-obsidian {
+  background-color: #0f0a13;
+  background-image:
+    radial-gradient(115% 68% at 82% -6%, rgba(244, 63, 94, 0.26) 0%, transparent 55%),
+    radial-gradient(85% 58% at 14% 98%, rgba(245, 158, 11, 0.20) 0%, transparent 54%),
+    linear-gradient(145deg, #0c0810 0%, #201022 50%, #140e24 100%);
+}
+
+.bg-arch-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse 85% 80% at 50% 40%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 40%, #000 35%, transparent 100%);
 }
 
 @keyframes auraDrift {

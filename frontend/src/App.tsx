@@ -110,14 +110,21 @@ export function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [liveStreaming, setLiveStreaming] = useState<boolean>(true);
-  const [bgTheme, setBgTheme] = useState<"aurora" | "sunset" | "emerald">(() => {
+  const [bgTheme, setBgTheme] = useState<"velvet" | "cosmos" | "oceanic" | "obsidian">(() => {
     const saved = localStorage.getItem("sentinel_bg_theme");
-    return saved === "sunset" || saved === "emerald" ? saved : "aurora";
+    return saved === "cosmos" || saved === "oceanic" || saved === "obsidian" ? saved : "velvet";
   });
 
   const cycleTheme = () => {
     setBgTheme((prev) => {
-      const next = prev === "aurora" ? "sunset" : prev === "sunset" ? "emerald" : "aurora";
+      const next =
+        prev === "velvet"
+          ? "cosmos"
+          : prev === "cosmos"
+          ? "oceanic"
+          : prev === "oceanic"
+          ? "obsidian"
+          : "velvet";
       localStorage.setItem("sentinel_bg_theme", next);
       return next;
     });
@@ -739,20 +746,42 @@ export function App() {
   }
 
   const themeClass =
-    bgTheme === "sunset"
-      ? "theme-sunset"
-      : bgTheme === "emerald"
-      ? "theme-emerald"
-      : "theme-aurora";
+    bgTheme === "cosmos"
+      ? "theme-cosmos"
+      : bgTheme === "oceanic"
+      ? "theme-oceanic"
+      : bgTheme === "obsidian"
+      ? "theme-obsidian"
+      : "theme-velvet";
 
   return (
-    <div className={`relative min-h-screen ${themeClass} text-white flex overflow-x-hidden transition-colors duration-500`}>
-      {/* Ambient Living Mesh Backside Layer (visible behind all transparent glass panels) */}
+    <div className={`relative min-h-screen ${themeClass} text-white flex overflow-x-hidden transition-colors duration-700`}>
+      {/* Refined Studio Silk & Blueprint Grid Backside */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div className="absolute inset-0 bg-mesh-dots opacity-45" />
-        <div className="animate-aura-drift absolute -top-28 -left-24 w-[460px] h-[460px] rounded-full bg-cyan-400/20 blur-[110px]" />
-        <div className="animate-aura-drift absolute top-1/3 -right-24 w-[440px] h-[440px] rounded-full bg-orange-400/20 blur-[110px]" style={{ animationDelay: "-6s" }} />
-        <div className="animate-aura-drift absolute -bottom-32 left-1/3 w-[480px] h-[480px] rounded-full bg-violet-500/22 blur-[120px]" style={{ animationDelay: "-11s" }} />
+        <div className="absolute inset-0 bg-arch-grid" />
+        <div
+          className={`animate-aura-drift absolute -top-40 left-[12%] w-[620px] h-[340px] rounded-full blur-[130px] ${
+            bgTheme === "cosmos"
+              ? "bg-violet-500/22"
+              : bgTheme === "oceanic"
+              ? "bg-cyan-400/20"
+              : bgTheme === "obsidian"
+              ? "bg-rose-500/18"
+              : "bg-blue-500/22"
+          }`}
+        />
+        <div
+          className={`animate-aura-drift absolute -bottom-44 right-[8%] w-[560px] h-[320px] rounded-full blur-[140px] ${
+            bgTheme === "cosmos"
+              ? "bg-sky-400/16"
+              : bgTheme === "oceanic"
+              ? "bg-emerald-400/18"
+              : bgTheme === "obsidian"
+              ? "bg-amber-400/16"
+              : "bg-orange-400/16"
+          }`}
+          style={{ animationDelay: "-8s" }}
+        />
       </div>
 
       {/* Mobile Slide-Over Navigation Drawer */}
@@ -1029,15 +1058,23 @@ export function App() {
             >
               <span
                 className={`w-2.5 h-2.5 rounded-full ${
-                  bgTheme === "sunset"
-                    ? "bg-gradient-to-r from-orange-400 to-pink-500"
-                    : bgTheme === "emerald"
-                    ? "bg-gradient-to-r from-emerald-400 to-cyan-400"
-                    : "bg-gradient-to-r from-sky-400 to-violet-400"
+                  bgTheme === "cosmos"
+                    ? "bg-gradient-to-r from-violet-400 to-sky-400"
+                    : bgTheme === "oceanic"
+                    ? "bg-gradient-to-r from-cyan-400 to-emerald-400"
+                    : bgTheme === "obsidian"
+                    ? "bg-gradient-to-r from-rose-400 to-amber-400"
+                    : "bg-gradient-to-r from-blue-400 to-orange-400"
                 }`}
               />
               <span>
-                {bgTheme === "sunset" ? "Sunset Glass" : bgTheme === "emerald" ? "Emerald Glass" : "Aurora Glass"}
+                {bgTheme === "cosmos"
+                  ? "Velvet Violet"
+                  : bgTheme === "oceanic"
+                  ? "Deep Ocean"
+                  : bgTheme === "obsidian"
+                  ? "Obsidian Ember"
+                  : "Midnight Silk"}
               </span>
             </button>
 
