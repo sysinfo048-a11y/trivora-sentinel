@@ -71,3 +71,13 @@ class Settings:
 
 
 settings = Settings()
+
+
+def validate_security_config(cfg: Settings, env_demo_mode: str | None = None) -> None:
+    """Fail closed when DEMO_MODE=1 is explicitly enabled without DEMO_TOKEN."""
+    explicit_demo = env_demo_mode if env_demo_mode is not None else os.getenv("DEMO_MODE", "")
+    if cfg.demo_mode and not cfg.demo_token and explicit_demo == "1":
+        raise RuntimeError("DEMO_MODE=1 requires DEMO_TOKEN to be set. Refusing to start unauthenticated.")
+
+
+validate_security_config(settings)

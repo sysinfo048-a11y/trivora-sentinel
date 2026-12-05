@@ -10,6 +10,8 @@ services:
         generateValue: true
       - key: STORE_MEM_LIMIT_MB
         value: "512"
+      - key: STORE_CORS_ORIGINS
+        value: https://nuve-store.onrender.com,https://nuve-storefront-live.vercel.app,http://127.0.0.1:8080,http://localhost:8080
 
   - type: web
     name: trivora-sentinel
@@ -34,7 +36,13 @@ services:
           name: nuve-store
           property: host
       - key: CORS_ORIGINS
-        value: "*"
+        value: https://trivora-sentinel.onrender.com,http://127.0.0.1:8000
+      - key: DEMO_TOKEN
+        generateValue: true
+      - key: DASH_USER
+        value: operator
+      - key: DASH_PASS
+        generateValue: true
       - key: ADAPTION_API_KEY
         sync: false
       - key: OPENAI_API_KEY

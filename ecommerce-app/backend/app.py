@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import asyncio
 import gc
+import hmac
 import json
 import os
+import re
 import time
-from collections import deque
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -26,10 +28,18 @@ from pydantic import BaseModel, Field
 import marketplace_db as mdb
 
 BASE_DIR = Path(__file__).resolve().parent
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv(BASE_DIR / ".env", override=False)
+    load_dotenv(BASE_DIR.parent.parent / "backend" / ".env", override=False)
+except Exception:
+    pass
+
 DIST_DIR = BASE_DIR.parent / "frontend" / "dist"
 LOG_PATH = BASE_DIR / "ecommerce.log"
 DEPLOY_PATH = BASE_DIR / "deploy.json"
-ADMIN_TOKEN = os.getenv("VICTIM_ADMIN_TOKEN", "demo-token")
+ADMIN_TOKEN = os.getenv("VICTIM_ADMIN_TOKEN", "")
 MEM_LIMIT_MB = float(os.getenv("STORE_MEM_LIMIT_MB", "512.0"))
 
 _PROC = psutil.Process(os.getpid())
@@ -287,10 +297,16 @@ async def lifespan(app: FastAPI):
         pass
 
 
+_STORE_CORS_RAW = os.getenv(
+    "STORE_CORS_ORIGINS",
+    "http://127.0.0.1:8080,http://localhost:8080,http://127.0.0.1:5174,http://localhost:5174,https://nuve-storefront-live.vercel.app",
+)
+_STORE_ORIGINS = [o.strip() for o in _STORE_CORS_RAW.split(",") if o.strip()]
+
 app = FastAPI(title="Nuvé. Marketplace Platform", version="3.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_STORE_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -316,8 +332,42 @@ async def record_metrics_middleware(request: Request, call_next):
         runtime.request_log.append({"ts": time.time(), "path": path, "status": status_code, "duration_ms": dur_ms})
 
 
+_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+_SK_RE = re.compile(r"\bsk-[A-Za-z0-9]{12,}\b")
+_BEARER_RE = re.compile(r"\bBearer\s+\S{12,}")
+_CARD_RE = re.compile(r"\b(?:\d[ -]*?){13,19}\b")
+
+_AUTH_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+AUTH_LIMIT_PER_MIN = 5
+
+
+def _redact(lines: list[str]) -> list[str]:
+    """Redact emails, API keys, bearer tokens, and card-length digit sequences."""
+    safe: list[str] = []
+    for line in lines:
+        cleaned = _EMAIL_RE.sub("[EMAIL_HIDDEN]", line)
+        cleaned = _SK_RE.sub("[KEY_HIDDEN]", cleaned)
+        cleaned = _BEARER_RE.sub("Bearer [TOKEN_HIDDEN]", cleaned)
+        cleaned = _CARD_RE.sub("[CARD_HIDDEN]", cleaned)
+        safe.append(cleaned)
+    return safe
+
+
+def _check_auth_rate_limit(request: Request) -> None:
+    ip = request.client.host if request.client else "unknown"
+    now = time.time()
+    bucket = _AUTH_BUCKETS[ip]
+    while bucket and now - bucket[0] > 60.0:
+        bucket.popleft()
+    if len(bucket) >= AUTH_LIMIT_PER_MIN:
+        raise HTTPException(status_code=429, detail="Too many authentication attempts (limit 5/min)")
+    bucket.append(now)
+
+
 def _check_token(x_admin_token: str | None) -> None:
-    if x_admin_token != ADMIN_TOKEN:
+    if not ADMIN_TOKEN:
+        raise HTTPException(status_code=500, detail="admin token not configured")
+    if not x_admin_token or not hmac.compare_digest(x_admin_token, ADMIN_TOKEN):
         raise HTTPException(status_code=403, detail="Invalid X-Admin-Token")
 
 
@@ -376,15 +426,17 @@ def prometheus_metrics() -> PlainTextResponse:
 
 
 @app.get("/logs")
-def logs() -> dict:
-    return {"lines": list(runtime.logs)}
+def logs(x_admin_token: str | None = Header(default=None)) -> dict:
+    _check_token(x_admin_token)
+    return {"lines": _redact(list(runtime.logs))}
 
 
 # --------------------------------------------------------------------------- #
 # Auth & Customer Profile APIs
 # --------------------------------------------------------------------------- #
 @app.post("/api/auth/register")
-def auth_register(req: RegisterRequest):
+def auth_register(req: RegisterRequest, request: Request):
+    _check_auth_rate_limit(request)
     try:
         user, token, code = mdb.register_user(req.name, req.email, req.password)
         runtime.log(f"INFO  New marketplace member registered: {user['email']}")
@@ -394,7 +446,8 @@ def auth_register(req: RegisterRequest):
 
 
 @app.post("/api/auth/login")
-def auth_login(req: LoginRequest):
+def auth_login(req: LoginRequest, request: Request):
+    _check_auth_rate_limit(request)
     res = mdb.login_user(req.email, req.password)
     if not res:
         raise HTTPException(status_code=401, detail="Invalid email or password")

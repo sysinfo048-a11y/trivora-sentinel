@@ -30,7 +30,10 @@ async def health() -> dict:
 
 async def logs() -> dict:
     async with _client(TIMEOUT) as c:
-        r = await c.get(f"{settings.victim_url}/logs")
+        r = await c.get(
+            f"{settings.victim_url}/logs",
+            headers={"X-Admin-Token": settings.victim_admin_token},
+        )
         r.raise_for_status()
         return r.json()
 
