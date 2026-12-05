@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-05T18:28:13.602066+00:00",
+  "generated_at": "2026-12-05T18:44:39.618903+00:00",
   "runs": [
     {
       "scenario": "bad-deploy",
@@ -7,9 +7,9 @@
       "rca_top1": true,
       "final_action": "rollback_deploy",
       "recovered": true,
-      "mttr_s": 21,
-      "tokens": 3188,
-      "cost_usd": 0.000316,
+      "mttr_s": 19,
+      "tokens": 3982,
+      "cost_usd": 0.000373,
       "passed": true,
       "detail": "status=Resolved attempts=2"
     },
@@ -19,9 +19,9 @@
       "rca_top1": true,
       "final_action": "reset_state",
       "recovered": true,
-      "mttr_s": 8,
-      "tokens": 2992,
-      "cost_usd": 0.00029,
+      "mttr_s": 7,
+      "tokens": 6659,
+      "cost_usd": 0.000563,
       "passed": true,
       "detail": "status=Resolved attempts=1"
     },
@@ -32,8 +32,8 @@
       "final_action": "restart_process",
       "recovered": true,
       "mttr_s": 9,
-      "tokens": 2909,
-      "cost_usd": 0.000279,
+      "tokens": 3237,
+      "cost_usd": 0.000304,
       "passed": true,
       "detail": "status=Resolved attempts=1"
     },
@@ -43,9 +43,9 @@
       "rca_top1": true,
       "final_action": "restart_process",
       "recovered": true,
-      "mttr_s": 12,
-      "tokens": 2404,
-      "cost_usd": 0.00024,
+      "mttr_s": 10,
+      "tokens": 2680,
+      "cost_usd": 0.00027,
       "passed": true,
       "detail": "status=Resolved attempts=1"
     },
@@ -56,8 +56,8 @@
       "final_action": "reset_state",
       "recovered": true,
       "mttr_s": 9,
-      "tokens": 2827,
-      "cost_usd": 0.000281,
+      "tokens": 2810,
+      "cost_usd": 0.000279,
       "passed": true,
       "detail": "status=Resolved attempts=1"
     },
@@ -67,8 +67,8 @@
       "rca_top1": true,
       "final_action": "restart_process",
       "recovered": true,
-      "mttr_s": 9,
-      "tokens": 2189,
+      "mttr_s": 16,
+      "tokens": 2188,
       "cost_usd": 0.000222,
       "passed": true,
       "detail": "status=Resolved attempts=1"
@@ -79,7 +79,7 @@
       "rca_top1": true,
       "final_action": "none",
       "recovered": true,
-      "mttr_s": 8.24,
+      "mttr_s": 8.65,
       "tokens": 0,
       "cost_usd": 0.0,
       "passed": true,
@@ -91,7 +91,7 @@
       "rca_top1": true,
       "final_action": "quarantine",
       "recovered": true,
-      "mttr_s": 0.02,
+      "mttr_s": 0.01,
       "tokens": 0,
       "cost_usd": 0.0,
       "passed": true,
@@ -106,6 +106,6 @@
     "rca_top1_pct": 100.0,
     "recovery_rate_pct": 100.0,
     "median_mttr_s": 9.0,
-    "cost_per_incident_usd": 0.000204
+    "cost_per_incident_usd": 0.000251
   }
 }
