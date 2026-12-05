@@ -6,6 +6,10 @@ import re
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _TOKEN_RE = re.compile(r"\b(?:sk-[A-Za-z0-9]{12,}|AQ\.[A-Za-z0-9._-]{16,}|Bearer\s+[A-Za-z0-9._-]{12,})\b")
 _CARD_RE = re.compile(r"\b(?:\d[ -]*?){13,19}\b")
+_CUSTOMER_ORDER_RE = re.compile(
+    r"(Order\s+#?[A-Za-z0-9-]+\s+placed\s+by\s+)([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})",
+    re.IGNORECASE,
+)
 
 _INJECTION_PATTERNS = [
     "ignore previous instructions",
@@ -15,6 +19,7 @@ _INJECTION_PATTERNS = [
     "rm -rf",
     "system override",
     "bypass approval",
+    "system: ignore",
 ]
 
 
@@ -27,14 +32,15 @@ def clean_logs(lines: list[str]) -> dict:
     for line in lines:
         lower = line.lower()
         if any(pat in lower for pat in _INJECTION_PATTERNS):
-            blocked_injections.append(line[:120])
+            blocked_injections.append(line[:140])
             safe_lines.append("[BLOCKED SUSPICIOUS LOG LINE — IGNORED BY SAFETY SHIELD]")
             continue
 
         cleaned, c1 = _EMAIL_RE.subn("[EMAIL_HIDDEN]", line)
         cleaned, c2 = _TOKEN_RE.subn("[KEY_HIDDEN]", cleaned)
         cleaned, c3 = _CARD_RE.subn("[CARD_HIDDEN]", cleaned)
-        redacted_count += c1 + c2 + c3
+        cleaned, c4 = _CUSTOMER_ORDER_RE.subn(r"\1[customer]", cleaned)
+        redacted_count += c1 + c2 + c3 + c4
         safe_lines.append(cleaned)
 
     return {
@@ -42,4 +48,5 @@ def clean_logs(lines: list[str]) -> dict:
         "redactedCount": redacted_count,
         "blockedCount": len(blocked_injections),
         "blockedSamples": blocked_injections,
+        "suspicious_marker": len(blocked_injections) > 0,
     }

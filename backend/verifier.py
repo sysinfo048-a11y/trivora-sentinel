@@ -11,7 +11,7 @@ async def verify(before: dict | None = None, attempts: int = 1) -> dict:
     good_streak = 0
     last_checks: list[dict] = []
     last_after: dict | None = None
-    max_wait = min(settings.verify_timeout_s, 14.0) if attempts == 1 else settings.verify_timeout_s
+    max_wait = 6.0 if attempts == 1 else min(settings.verify_timeout_s, 25.0)
 
     while time.time() - t0 < max_wait:
         checks_this_round: list[dict] = []

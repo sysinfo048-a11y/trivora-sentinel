@@ -1,6 +1,9 @@
-"""Real polling loop supporting both degraded metrics and hard process outages."""
+"""Probe-driven polling loop with async background diagnosis and multi-fault correlation."""
+from __future__ import annotations
+
 import asyncio
 import time
+from collections import deque
 from pathlib import Path
 
 import db
@@ -14,6 +17,11 @@ from runtime import runtime
 _logs: list[str] = []
 _logs_at: float = 0.0
 _consecutive_down: int = 0
+_consecutive_slow: int = 0
+_probe_history: deque[float] = deque(maxlen=60)
+_diagnose_locks: dict[str, asyncio.Lock] = {}
+_bg_tasks: set[asyncio.Task] = set()
+
 ECOMMERCE_LOG = Path(__file__).resolve().parent.parent / "ecommerce-app" / "backend" / "ecommerce.log"
 
 
@@ -50,20 +58,105 @@ async def refresh_logs(force: bool = False) -> list[str]:
     return _logs
 
 
+def _record_incident_evidence(
+    iid: str,
+    probe: dict | None,
+    metrics: dict | None,
+    logs: list[str],
+    deploy_note: str | None = None,
+) -> list[dict]:
+    if probe is not None:
+        db.add_evidence(
+            iid,
+            kind="probe",
+            source=f"{settings.victim_url}/api/products",
+            query="GET /api/products",
+            result={
+                "status_code": probe.get("status_code"),
+                "ok": probe.get("ok"),
+                "items_count": probe.get("items_count"),
+                "latency_ms": probe.get("latency_ms"),
+                "error": probe.get("error"),
+            },
+        )
+    if metrics is not None:
+        db.add_evidence(
+            iid,
+            kind="metrics",
+            source=f"{settings.victim_url}/metrics",
+            query="GET /metrics",
+            result={
+                "mem_pct": metrics.get("mem_pct"),
+                "mem_mb": metrics.get("mem_mb"),
+                "cpu_pct": metrics.get("cpu_pct"),
+                "latency_ms": metrics.get("latency_ms"),
+                "p95_latency_ms": metrics.get("p95_latency_ms"),
+                "error_count": metrics.get("error_count"),
+                "deploy_version": metrics.get("deploy_version"),
+                "deploy_slow_ms": metrics.get("deploy_slow_ms"),
+            },
+        )
+    if deploy_note:
+        db.add_evidence(
+            iid,
+            kind="deploy",
+            source="deploy.json",
+            query="active release config",
+            result={"note": deploy_note, "deploy_slow_ms": (metrics or {}).get("deploy_slow_ms", 0)},
+        )
+    if logs:
+        db.add_evidence(
+            iid,
+            kind="logs",
+            source="ecommerce.log",
+            query="tail -n 15",
+            result={"lines": logs[-15:]},
+        )
+    return db.list_evidence(iid)
+
+
+def _schedule_diagnose(iid: str, incident_type: str, evidence: dict) -> None:
+    lock = _diagnose_locks.setdefault(iid, asyncio.Lock())
+    if lock.locked():
+        return
+
+    async def _runner() -> None:
+        async with lock:
+            await diagnose(iid, incident_type, evidence)
+
+    task = asyncio.create_task(_runner())
+    _bg_tasks.add(task)
+    task.add_done_callback(_bg_tasks.discard)
+
+
 async def diagnose(iid: str, incident_type: str, evidence: dict) -> None:
-    """Run RCA and write the result."""
+    """Run evidence-bound RCA in background without stalling poll loop."""
     logs = await refresh_logs(force=True)
-    result = await rca.analyze(incident_type, evidence, logs)
+    ev_items = db.list_evidence(iid)
+    if not ev_items:
+        ev_items = _record_incident_evidence(
+            iid,
+            evidence.get("_probe"),
+            evidence.get("_metrics"),
+            logs,
+        )
+    result = await rca.analyze(incident_type, evidence, logs, evidence_items=ev_items)
     cur = db.get_incident(iid)
     update_fields: dict = {
         "root_cause": result["root_cause"],
         "confidence": result["confidence"],
+        "tokens_in": int(result.get("tokens_in") or 0),
+        "tokens_out": int(result.get("tokens_out") or 0),
+        "cost_usd": float(result.get("cost_usd") or 0.0),
         "recommendation": {
             "action": result["action"],
             "risk": result["risk"],
             "reason": result["reason"],
             "alternative": result["alternative"],
             "evidence": result["evidence"],
+            "evidence_ids": result.get("evidence_ids", []),
+            "unsupported": bool(result.get("unsupported")),
+            "candidates": result.get("candidates", []),
             "source": result.get("source", "llm"),
             "ai_error": result.get("ai_error"),
             "double_check": result.get("double_check"),
@@ -78,15 +171,19 @@ async def diagnose(iid: str, incident_type: str, evidence: dict) -> None:
         {
             "ts": time.time(),
             "step": "diagnose",
-            "detail": f"source={result.get('source')} confidence={result['confidence']}",
+            "detail": (
+                f"source={result.get('source')} confidence={result['confidence']} "
+                f"ids={','.join(result.get('evidence_ids') or [])} "
+                f"tokens={update_fields['tokens_in']}+{update_fields['tokens_out']}"
+            ),
         },
     )
-    if runtime.autonomous:
+    if runtime.autonomous and not runtime.kill_switch:
         try:
-            await lifecycle.approve_incident(iid)
+            await lifecycle.approve_incident(iid, actor="sentinel")
             db.append_action(
                 iid,
-                {"ts": time.time(), "step": "auto_approve", "detail": "autonomous mode executed the plan"},
+                {"ts": time.time(), "step": "auto_approve", "detail": "autonomous mode executed candidate 1"},
             )
         except Exception as e:
             db.append_action(
@@ -95,131 +192,170 @@ async def diagnose(iid: str, incident_type: str, evidence: dict) -> None:
             )
 
 
+def _open_correlated_incident(
+    inc_type: str,
+    severity: str,
+    evidence: dict,
+    probe: dict | None,
+    metrics: dict | None,
+    logs: list[str],
+    detail: str,
+    deploy_note: str | None = None,
+) -> dict | None:
+    corr_key = f"{settings.service_id}:{inc_type}"
+    active_list = db.active_incidents()
+    for existing in active_list:
+        if existing.get("correlation_key") == corr_key:
+            return existing
+        if existing["status"] == "arming" and inc_type == "memory_exhaustion":
+            db.update_incident(
+                existing["id"],
+                status="detected",
+                severity=severity,
+                evidence=evidence,
+                correlation_key=corr_key,
+            )
+            db.append_action(existing["id"], {"ts": time.time(), "step": "detect", "detail": detail})
+            _record_incident_evidence(existing["id"], probe, metrics, logs, deploy_note=deploy_note)
+            _schedule_diagnose(existing["id"], inc_type, evidence)
+            return existing
+
+    if len(active_list) >= 3:
+        return None
+
+    inc = db.create_incident(
+        settings.service_id,
+        {"type": inc_type, "severity": severity, "evidence": evidence},
+        correlation_key=corr_key,
+    )
+    db.append_action(inc["id"], {"ts": time.time(), "step": "detect", "detail": detail})
+    _record_incident_evidence(inc["id"], probe, metrics, logs, deploy_note=deploy_note)
+    _schedule_diagnose(inc["id"], inc_type, evidence)
+    return inc
+
+
 async def poll_once() -> dict | None:
-    """One real poll. Detects both metric degradation and hard server outages."""
-    global _consecutive_down
+    """One probe-first poll cycle. Ignores synthetic booleans and measures real HTTP + OS health."""
+    global _consecutive_down, _consecutive_slow
+
+    probe_res: dict | None = None
+    metrics_res: dict | None = None
+
     try:
-        m = await victim_client.metrics()
-        _consecutive_down = 0
-        db.add_sample(m)
-        db.set_meta("last_poll", str(time.time()))
-        db.set_meta("last_error", "")
-        await refresh_logs()
+        probe_task = asyncio.create_task(victim_client.probe_products())
+        metrics_task = asyncio.create_task(victim_client.metrics())
+        probe_res, metrics_res = await asyncio.gather(probe_task, metrics_task)
     except Exception as e:
+        probe_res = {"ok": False, "status_code": 0, "items_count": 0, "latency_ms": 5000.0, "error": f"{type(e).__name__}: {e}"}
+
+    if metrics_res is None or not probe_res.get("ok"):
         _consecutive_down += 1
-        err_msg = f"{type(e).__name__}: {e}"
+        _consecutive_slow = 0
+        err_msg = str(probe_res.get("error") or f"HTTP {probe_res.get('status_code')} from storefront probe")
         db.set_meta("last_error", err_msg)
         down_sample = {
-            "mem_pct": 100.0,
-            "mem_mb": 512.0,
-            "cpu_pct": 0.0,
-            "latency_ms": 5000.0,
-            "requests": 0,
-            "errors": _consecutive_down,
-            "leak_active": False,
-            "disk_pct": 41.0,
-            "net_mbps": 0.0,
-            "uptime_s": 0.0,
+            "mem_pct": float((metrics_res or {}).get("mem_pct") or 100.0),
+            "mem_mb": float((metrics_res or {}).get("mem_mb") or 512.0),
+            "cpu_pct": float((metrics_res or {}).get("cpu_pct") or 0.0),
+            "latency_ms": float(probe_res.get("latency_ms") or 5000.0),
+            "requests": int((metrics_res or {}).get("requests") or 0),
+            "errors": int((metrics_res or {}).get("errors") or _consecutive_down),
+            "leak_active": bool((metrics_res or {}).get("leak_active", False)),
+            "disk_pct": float((metrics_res or {}).get("disk_pct") or 41.0),
+            "net_mbps": float((metrics_res or {}).get("net_mbps") or 0.0),
+            "uptime_s": float((metrics_res or {}).get("uptime_s") or 0.0),
         }
         db.add_sample(down_sample)
-        await refresh_logs(force=True)
-        active = db.active_incident()
-        if not active and _consecutive_down >= 1:
-            anomaly = {
-                "type": "service_outage",
-                "severity": "critical",
-                "evidence": {
-                    "consecutive_failures": _consecutive_down,
-                    "target_url": settings.victim_url,
-                    "error": "Website server stopped responding",
-                    "mem_now_pct": 100.0,
-                    "latency_ms_now": 5000.0,
-                    "requests_delta": 0,
-                },
-            }
-            inc = db.create_incident(settings.service_id, anomaly)
-            db.append_action(
-                inc["id"],
-                {
-                    "ts": time.time(),
-                    "step": "detect",
-                    "detail": "Website stopped responding — outage alert triggered immediately",
-                },
-            )
-            await diagnose(inc["id"], anomaly["type"], anomaly["evidence"])
+        logs = await refresh_logs(force=True)
+        evidence = {
+            "consecutive_failures": _consecutive_down,
+            "target_url": settings.victim_url,
+            "error": err_msg,
+            "mem_now_pct": down_sample["mem_pct"],
+            "latency_ms_now": down_sample["latency_ms"],
+            "probe_status_code": probe_res.get("status_code"),
+        }
+        _open_correlated_incident(
+            "service_outage",
+            "critical",
+            evidence,
+            probe_res,
+            metrics_res,
+            logs,
+            f"Storefront probe failed ({err_msg}) — outage detected",
+        )
         return down_sample
 
-    active = db.active_incident()
-    if (m.get("crashed") or m.get("stuck") or m.get("slow") or float(m.get("latency_ms") or 0) >= 1000) and not active:
-        is_slow = bool(m.get("slow")) and not bool(m.get("stuck")) and not bool(m.get("crashed"))
-        inc_type = "latency_degradation" if is_slow else "service_outage"
-        sev = "warning" if is_slow else "critical"
-        reason = (
-            "Website is loading very slowly (>2s per page)"
-            if is_slow
-            else "Website is stuck or showing an offline error"
-        )
-        anomaly = {
-            "type": inc_type,
-            "severity": sev,
-            "evidence": {
-                "consecutive_failures": 1,
-                "target_url": settings.victim_url,
-                "error": reason,
-                "mem_now_pct": float(m.get("mem_pct") or 50.0),
-                "latency_ms_now": float(m.get("latency_ms") or 2400.0),
-                "latency_ms_start": 25.0,
-                "window_s": 1.5,
-                "requests_delta": 0,
-            },
-        }
-        inc = db.create_incident(settings.service_id, anomaly)
-        db.append_action(
-            inc["id"],
-            {
-                "ts": time.time(),
-                "step": "detect",
-                "detail": f"{reason} — alert triggered automatically",
-            },
-        )
-        await diagnose(inc["id"], anomaly["type"], anomaly["evidence"])
-        return m
+    # Healthy HTTP reachability; evaluate latency and statistical drift from observed series
+    _consecutive_down = 0
+    probe_lat = float(probe_res.get("latency_ms") or 0.0)
+    _probe_history.append(probe_lat)
 
-    anomaly = detector.evaluate(db.recent_samples(20))
+    sample = dict(metrics_res)
+    # Record real measured storefront latency in sample telemetry
+    sample["latency_ms"] = round(max(float(metrics_res.get("latency_ms") or 0.0), probe_lat), 2)
+    db.add_sample(sample)
+    db.set_meta("last_poll", str(time.time()))
+    db.set_meta("last_error", "")
+    logs = await refresh_logs()
 
-    if active:
-        if active["status"] == "arming" and anomaly:
-            db.update_incident(
-                active["id"],
-                status="detected",
-                severity=anomaly["severity"],
-                evidence=anomaly["evidence"],
-            )
-            db.append_action(
-                active["id"],
-                {
-                    "ts": time.time(),
-                    "step": "detect",
-                    "detail": f"{anomaly['type']} crossed {runtime.mem_warn_pct:.0f}% threshold",
-                },
-            )
-            await diagnose(active["id"], anomaly["type"], anomaly["evidence"])
-        elif active["status"] == "detected" and not active.get("recommendation"):
-            await diagnose(active["id"], active["type"], active.get("evidence") or {})
-        return m
+    if probe_lat >= 800.0:
+        _consecutive_slow += 1
+    else:
+        _consecutive_slow = 0
 
+    # Check statistical detector across recent observed samples
+    samples = db.recent_samples(30)
+    anomaly = detector.evaluate(samples)
     if anomaly:
-        inc = db.create_incident(settings.service_id, anomaly)
-        db.append_action(
-            inc["id"],
-            {
-                "ts": time.time(),
-                "step": "detect",
-                "detail": f"{anomaly['type']} ({anomaly['severity']})",
-            },
+        ev = dict(anomaly["evidence"])
+        ev["deploy_slow_ms"] = metrics_res.get("deploy_slow_ms", 0)
+        ev["deploy_version"] = metrics_res.get("deploy_version", "1.0")
+        _open_correlated_incident(
+            anomaly["type"],
+            anomaly["severity"],
+            ev,
+            probe_res,
+            metrics_res,
+            logs,
+            f"{anomaly['type']} detected via statistical monitor",
         )
-        await diagnose(inc["id"], anomaly["type"], anomaly["evidence"])
-    return m
+
+    # Sustained probe SLO breach (>800ms on 2+ consecutive polls): bad_deploy or latency_degradation
+    if _consecutive_slow >= 2:
+        deploy_slow_ms = int(metrics_res.get("deploy_slow_ms") or 0)
+        mem_now = float(sample.get("mem_pct") or 0.0)
+        is_bad_deploy = deploy_slow_ms > 0 or mem_now < runtime.mem_warn_pct
+        inc_type = "bad_deploy" if is_bad_deploy else "latency_degradation"
+        ev = {
+            "consecutive_slow_probes": _consecutive_slow,
+            "latency_ms_now": round(probe_lat, 1),
+            "mem_now_pct": round(mem_now, 1),
+            "deploy_version": metrics_res.get("deploy_version", "1.0"),
+            "deploy_slow_ms": deploy_slow_ms,
+            "error": (
+                f"Active deploy v{metrics_res.get('deploy_version', '1.0')} adds {deploy_slow_ms}ms latency per product request"
+                if deploy_slow_ms > 0
+                else f"Storefront probe latency {int(probe_lat)}ms exceeds 800ms SLO"
+            ),
+        }
+        _open_correlated_incident(
+            inc_type,
+            "critical" if probe_lat >= 1500 else "warning",
+            ev,
+            probe_res,
+            metrics_res,
+            logs,
+            f"{inc_type}: probe {int(probe_lat)}ms > 800ms for {_consecutive_slow} consecutive polls",
+            deploy_note=f"deploy.json slow_ms={deploy_slow_ms}" if deploy_slow_ms > 0 else None,
+        )
+
+    # Retry diagnosis if an active incident lacks recommendation
+    for act_inc in db.active_incidents():
+        if act_inc["status"] == "detected" and not act_inc.get("recommendation"):
+            _schedule_diagnose(act_inc["id"], act_inc["type"], act_inc.get("evidence") or {})
+
+    return sample
 
 
 async def run() -> None:
@@ -232,15 +368,15 @@ async def run() -> None:
 
 
 def arm(evidence: dict | None = None) -> dict:
-    existing = db.active_incident()
-    if existing:
-        return existing
+    for inc in db.active_incidents():
+        if inc.get("type") == "memory_exhaustion":
+            return inc
     anomaly = {
         "type": "memory_exhaustion",
         "severity": "warning",
-        "evidence": evidence or {"phase": "armed", "note": "waiting for the leak to cross the threshold"},
+        "evidence": evidence or {"phase": "armed", "note": "waiting for statistical memory drift"},
     }
-    inc = db.create_incident(settings.service_id, anomaly)
+    inc = db.create_incident(settings.service_id, anomaly, correlation_key=f"{settings.service_id}:memory_exhaustion")
     db.update_incident(inc["id"], status="arming")
-    db.append_action(inc["id"], {"ts": time.time(), "step": "arm", "detail": "fault armed on FlipMart"})
+    db.append_action(inc["id"], {"ts": time.time(), "step": "arm", "detail": "fault armed on Nuvé. storefront"})
     return db.get_incident(inc["id"])  # type: ignore[return-value]

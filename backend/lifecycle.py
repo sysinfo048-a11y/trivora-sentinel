@@ -48,16 +48,24 @@ async def run_incident(iid: str, action_override: str | None = None, actor: str 
     }
 
     max_attempts = min(2, len(candidates))
-    for idx in range(max_attempts):
+    start_idx = min(len(attempts), max_attempts - 1) if attempts and not action_override else 0
+    explicit_approval = actor != "sentinel" or action_override is not None
+
+    for idx in range(start_idx, max_attempts):
         cand = candidates[idx]
         act_name = cand.get("action", "reset_state")
         risk = cand.get("risk", "low")
 
-        # Policy gate: medium/high risk requires explicit approval unless autonomous mode (and not override)
-        if idx > 0 and risk in ("medium", "high") and runtime.require_approval and not action_override:
+        # Policy gate: medium/high risk requires explicit approval unless autonomous mode or explicit human approve
+        if idx > 0 and risk in ("medium", "high") and runtime.require_approval and not (explicit_approval and idx == start_idx):
+            rec_update = dict(inc.get("recommendation") or {})
+            rec_update["action"] = act_name
+            rec_update["risk"] = risk
+            rec_update["reason"] = cand.get("reason", rec_update.get("reason", ""))
             db.update_incident(
                 iid,
                 status="diagnosed",
+                recommendation=rec_update,
                 verification={
                     "recovered": False,
                     "duration_s": 0.0,

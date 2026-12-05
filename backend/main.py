@@ -640,6 +640,18 @@ async def stream() -> StreamingResponse:
     )
 
 
+@app.get("/api/eval/report")
+def get_eval_report() -> dict:
+    report_path = Path(__file__).resolve().parent.parent / "eval" / "reports" / "latest.json"
+    if not report_path.exists():
+        return {"available": False, "runs": [], "summary": {}}
+    try:
+        data = json.loads(report_path.read_text(encoding="utf-8"))
+        return {"available": True, **data}
+    except Exception as e:
+        raise HTTPException(500, f"failed to read eval report: {e}") from e
+
+
 @app.post("/api/servers", response_model=ServiceNode, dependencies=[Depends(auth.require_demo_token)])
 def add_server(req: CreateServerRequest) -> ServiceNode:
     raise HTTPException(409, "this deployment monitors one real store service (nuve-store-01).")
