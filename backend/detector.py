@@ -87,4 +87,36 @@ def evaluate(samples: list[dict], probe_latencies: list[float] | None = None) ->
                 },
             }
 
+    # 3. Predictive memory-exhaustion warning: growth trend projected to cross the
+    #    hard threshold within 5 minutes while the threshold is not yet met.
+    #    Alerts only — no remediation candidate is produced.
+    if len(samples) >= 4:
+        window = samples[-4:]
+        mems = [float(s.get("mem_pct") or 0) for s in window]
+        tss = [float(s.get("ts") or 0) for s in window]
+        cur_mem = mems[-1]
+        span_s = tss[-1] - tss[0]
+        if all(t > 0 for t in tss) and span_s >= 5.0 and cur_mem < runtime.mem_warn_pct:
+            trend = (mems[-1] - mems[0]) / span_s * 60.0
+            if trend > 0.15:
+                remaining = runtime.mem_warn_pct - cur_mem
+                eta_min = remaining / trend
+                if 0 < eta_min <= 5.0:
+                    return {
+                        "type": "predictive_warning",
+                        "severity": "info",
+                        "evidence": {
+                            "observed_value": round(cur_mem, 1),
+                            "mem_now_pct": round(cur_mem, 1),
+                            "mem_trend_pct_per_min": round(trend, 1),
+                            "projected_cross_min": round(eta_min, 1),
+                            "warn_pct": runtime.mem_warn_pct,
+                            "window_s": round(span_s, 1),
+                            "reason": (
+                                f"Memory at {round(cur_mem, 1)}% climbing {round(trend, 1)}%/min; "
+                                f"projected to cross {runtime.mem_warn_pct:.0f}% in ~{round(eta_min, 1)} min"
+                            ),
+                        },
+                    }
+
     return None

@@ -107,7 +107,6 @@ export function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [liveStreaming, setLiveStreaming] = useState<boolean>(true);
 
-  const [regionFilter, setRegionFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [sortField, setSortField] = useState<"id" | "cpu" | "memory" | "disk">("id");
   const [sortAsc, setSortAsc] = useState<boolean>(true);
@@ -323,7 +322,6 @@ export function App() {
   const filteredServers = useMemo(() => {
     if (!data) return [];
     return data.servers
-      .filter((s) => (regionFilter === "ALL" ? true : s.regionCode === regionFilter))
       .filter((s) => (statusFilter === "ALL" ? true : s.status === statusFilter))
       .filter((s) => {
         if (!searchQuery.trim()) return true;
@@ -341,7 +339,7 @@ export function App() {
         if (sortField === "id") return a.id.localeCompare(b.id) * factor;
         return (a[sortField] - b[sortField]) * factor;
       });
-  }, [data, regionFilter, statusFilter, searchQuery, sortField, sortAsc]);
+  }, [data, statusFilter, searchQuery, sortField, sortAsc]);
 
   const toggleSort = (field: "id" | "cpu" | "memory" | "disk") => {
     if (sortField === field) {
@@ -1157,18 +1155,6 @@ export function App() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      value={regionFilter}
-                      onChange={(e) => setRegionFilter(e.target.value)}
-                      className="h-7 px-2.5 rounded-[6px] bg-[#16161B] border border-[#24242C] text-[11.5px] text-zinc-300 focus:outline-none cursor-pointer"
-                    >
-                      <option value="ALL">Region</option>
-                      <option value="US">US</option>
-                      <option value="SG">SG</option>
-                      <option value="EU">EU</option>
-                      <option value="JP">JP</option>
-                    </select>
-
                     <select
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value)}

@@ -58,6 +58,7 @@ TITLE = {
     "latency_degradation": "Website loading very slowly — Nuvé. Store",
     "service_outage": "Website is Down (Offline) — Nuvé. Store",
     "bad_deploy": "Bad Release Slowdown (v1.1-slow) — Nuvé. Store",
+    "predictive_warning": "Early warning: memory trending toward exhaustion — Nuvé. Store",
 }
 
 SEVERITY = {"critical": "Critical", "warning": "Warning", "info": "Info"}
@@ -356,7 +357,9 @@ def _incident(inc: dict) -> Incident:
     else:
         model = "pending"
     ev = inc.get("evidence") or {}
-    if status == "arming":
+    if inc["type"] == "predictive_warning":
+        root = ev.get("reason") or "Memory growth trend projected to cross the warning threshold shortly."
+    elif status == "arming":
         root = "Fault injected on the store. Waiting for probe checks to cross threshold."
     else:
         root = inc.get("root_cause") or "Correlating live store probes with server logs."

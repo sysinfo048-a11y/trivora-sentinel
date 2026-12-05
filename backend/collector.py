@@ -322,6 +322,32 @@ def _open_correlated_incident(
     return inc
 
 
+def _open_predictive_incident(
+    anomaly: dict,
+    probe: dict | None,
+    metrics: dict | None,
+    logs: list[str],
+) -> dict | None:
+    """Create an advisory-only predictive incident. No diagnosis, no remediation."""
+    corr_key = f"{settings.service_id}:predictive_warning"
+    for existing in db.active_incidents():
+        if (existing.get("correlation_key") or "").split("#", 1)[0] == corr_key:
+            db.append_action(
+                existing["id"],
+                {"ts": time.time(), "step": "recurrence", "detail": anomaly["evidence"].get("reason", "trend continued")},
+            )
+            return existing
+    if len(db.active_incidents()) >= 3:
+        return None
+    inc = db.create_incident(settings.service_id, anomaly, status="arming", correlation_key=corr_key)
+    db.append_action(
+        inc["id"],
+        {"ts": time.time(), "step": "predict", "detail": anomaly["evidence"].get("reason", "projected threshold crossing")},
+    )
+    _record_incident_evidence(inc["id"], probe, metrics, logs)
+    return inc
+
+
 async def poll_once() -> dict | None:
     """One probe-first poll cycle. Ignores synthetic booleans and measures real HTTP + OS health."""
     global _consecutive_down, _consecutive_slow
@@ -399,15 +425,18 @@ async def poll_once() -> dict | None:
         ev = dict(anomaly["evidence"])
         ev["deploy_slow_ms"] = metrics_res.get("deploy_slow_ms", 0)
         ev["deploy_version"] = metrics_res.get("deploy_version", "1.0")
-        _open_correlated_incident(
-            anomaly["type"],
-            anomaly["severity"],
-            ev,
-            probe_res,
-            metrics_res,
-            logs,
-            f"{anomaly['type']} detected via statistical monitor",
-        )
+        if anomaly["type"] == "predictive_warning":
+            _open_predictive_incident(anomaly, probe_res, metrics_res, logs)
+        else:
+            _open_correlated_incident(
+                anomaly["type"],
+                anomaly["severity"],
+                ev,
+                probe_res,
+                metrics_res,
+                logs,
+                f"{anomaly['type']} detected via statistical monitor",
+            )
 
     # Sustained probe SLO breach (>800ms on 2+ consecutive polls): bad_deploy or latency_degradation
     if _consecutive_slow >= 2:

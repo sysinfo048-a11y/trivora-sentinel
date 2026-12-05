@@ -7,6 +7,7 @@ import hmac
 import json
 import os
 import random
+import statistics
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -136,12 +137,19 @@ def stats() -> dict:
         for i in recovered
     ]
     avg_mttr = round(sum(mttrs) / len(mttrs), 1) if mttrs else None
+    total_cost = sum(float(i.get("cost_usd") or 0.0) for i in incs)
+    downtime_avoided = round(
+        sum(max(0.0, settings.manual_mttr_baseline_s - m) for m in mttrs), 1
+    )
     return {
         "total": len(incs),
         "recovered": len(recovered),
         "failed": sum(1 for i in incs if i["status"] == "failed"),
         "active": db.active_incident() is not None,
         "avg_recovery_s": avg_mttr,
+        "downtime_avoided_s": downtime_avoided,
+        "manual_mttr_baseline_s": settings.manual_mttr_baseline_s,
+        "cost_per_incident_usd": round(total_cost / len(incs), 6) if incs else 0.0,
         "last_error": db.get_meta("last_error"),
     }
 
@@ -282,6 +290,24 @@ def incident_report(iid: str) -> PlainTextResponse:
         for a in inc.recommendedActions:
             lines.append(f"- **{a.title}** (`{a.riskLevel}`): {a.outcome or a.status}")
         lines.append("")
+    raw = db.get_incident(iid) or {}
+    attempts_log = (raw.get("verification") or {}).get("attempts_log") or []
+    if attempts_log:
+        lines += ["## Attempt Log"]
+        for att in attempts_log:
+            lines.append(
+                f"- **Attempt {att.get('attempt')}** `{att.get('action')}` — "
+                f"{'passed' if att.get('passed') else 'failed'}"
+                + (f": {att.get('detail')}" if att.get("detail") else "")
+            )
+        lines.append("")
+    action_log = raw.get("action_log") or []
+    if action_log:
+        lines += ["## Execution Trace"]
+        for row in action_log:
+            detail = row.get("detail") or row.get("action") or row.get("step") or ""
+            lines.append(f"- `{row.get('step', 'step')}`: {detail}")
+        lines.append("")
     if inc.verification:
         lines += ["## Verification", inc.verification.summary, ""]
     return PlainTextResponse(
@@ -289,6 +315,25 @@ def incident_report(iid: str) -> PlainTextResponse:
         media_type="text/markdown",
         headers={"Content-Disposition": f'attachment; filename="postmortem-{inc.id}.md"'},
     )
+
+
+@app.get("/api/incidents/{iid}/similar")
+def similar_incidents(iid: str) -> dict:
+    """Reuse the incident history: how often this fault class was seen and how it ended."""
+    inc = _incident_or_404(iid)
+    same = [x for x in db.list_incidents(200) if x["id"] != iid and x["type"] == inc["type"]]
+    resolved = [x for x in same if x["status"] == "recovered"]
+    mttrs = [
+        max(1.0, (x.get("resolved_at") or x["updated_at"]) - (x.get("detected_at") or x["created_at"]))
+        for x in resolved
+    ]
+    last = resolved[0] if resolved else None
+    return {
+        "count": len(same),
+        "resolved": len(resolved),
+        "lastFinalAction": ((last.get("verification") or {}).get("final_action") if last else None),
+        "medianMttrSeconds": round(statistics.median(mttrs), 1) if mttrs else None,
+    }
 
 
 # --------------------------------------------------------------------------- #

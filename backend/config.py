@@ -35,6 +35,7 @@ class Settings:
     mem_warn_pct: float = float(os.getenv("MEM_WARN_PCT", "75"))
     latency_warn_ms: float = float(os.getenv("LATENCY_WARN_MS", "1000"))
     verify_timeout_s: float = float(os.getenv("VERIFY_TIMEOUT_S", "45"))
+    manual_mttr_baseline_s: float = float(os.getenv("MANUAL_MTTR_BASELINE_S", "1800"))
 
     # remediation
     action_mode: str = os.getenv("ACTION_MODE", "http_reset")  # http_reset | render | command

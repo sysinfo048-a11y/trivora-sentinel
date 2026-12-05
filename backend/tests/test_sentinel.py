@@ -209,3 +209,313 @@ def test_remote_restart_uses_http_reset_and_url_normalization(monkeypatch):
         assert "nuve-store" in out["log"][0]
     finally:
         object.__setattr__(settings, "victim_url", prev_url)
+
+
+def test_lifecycle_failed_fix_escalates(monkeypatch):
+    import lifecycle  # noqa: E402
+    import verifier  # noqa: E402
+
+    monkeypatch.setattr(runtime, "kill_switch", False)
+    monkeypatch.setattr(runtime, "require_approval", True)
+
+    executed: list[str] = []
+
+    async def _fake_exec(action, target="", actor="sentinel", ip=""):
+        executed.append(action)
+        return {"ok": True, "log": [f"executed {action}"], "duration_s": 0.1}
+
+    verify_calls = {"n": 0}
+
+    async def _fake_verify(before=None, attempts=1):
+        verify_calls["n"] += 1
+        passed = verify_calls["n"] >= 2
+        return {
+            "recovered": passed,
+            "duration_s": 0.2,
+            "before": before,
+            "after": {"mem_pct": 22.0, "latency_ms": 15.0 if passed else 2050.0, "cpu_pct": 5.0},
+            "checks": [{"name": "Probe latency", "observed": "15 ms" if passed else "2050 ms", "threshold": "< 800 ms", "passed": passed}],
+            "attempts": attempts,
+        }
+
+    monkeypatch.setattr(executor, "execute", _fake_exec)
+    monkeypatch.setattr(verifier, "verify", _fake_verify)
+
+    inc = db.create_incident(settings.service_id, {"type": "bad_deploy", "severity": "critical", "evidence": {}})
+    cands = rca.default_candidates("bad_deploy")
+    db.update_incident(inc["id"], status="diagnosed", recommendation={"action": cands[0]["action"], "risk": "low", "candidates": cands})
+
+    # Attempt 1 fails -> pauses at diagnosed awaiting approval for candidate 2 (rollback_deploy)
+    asyncio.run(lifecycle.run_incident(inc["id"], actor="operator"))
+    mid = db.get_incident(inc["id"])
+    assert mid is not None and mid["status"] == "diagnosed"
+    assert len(mid["verification"]["attempts_log"]) == 1
+
+    # Attempt 2 approved -> executes rollback_deploy and recovers
+    asyncio.run(lifecycle.run_incident(inc["id"], action_override="rollback_deploy", actor="operator"))
+    done = db.get_incident(inc["id"])
+    assert done is not None
+    assert done["status"] == "recovered"
+    assert done["verification"]["final_action"] == "rollback_deploy"
+    assert len(done["verification"]["attempts_log"]) == 2
+    assert executed == ["reset_state", "rollback_deploy"]
+
+
+def test_lifecycle_both_attempts_fail(monkeypatch):
+    import lifecycle  # noqa: E402
+    import verifier  # noqa: E402
+
+    monkeypatch.setattr(runtime, "kill_switch", False)
+    monkeypatch.setattr(runtime, "require_approval", False)
+
+    async def _fake_exec(action, target="", actor="sentinel", ip=""):
+        return {"ok": True, "log": [f"executed {action}"], "duration_s": 0.1}
+
+    async def _always_fail(before=None, attempts=1):
+        return {
+            "recovered": False,
+            "duration_s": 0.2,
+            "before": before,
+            "after": {"mem_pct": 88.0, "latency_ms": 2200.0, "cpu_pct": 90.0},
+            "checks": [{"name": "Probe latency", "observed": "2200 ms", "threshold": "< 800 ms", "passed": False}],
+            "attempts": attempts,
+        }
+
+    monkeypatch.setattr(executor, "execute", _fake_exec)
+    monkeypatch.setattr(verifier, "verify", _always_fail)
+
+    inc = db.create_incident(settings.service_id, {"type": "bad_deploy", "severity": "critical", "evidence": {}})
+    cands = rca.default_candidates("bad_deploy")
+    db.update_incident(inc["id"], status="diagnosed", recommendation={"action": cands[0]["action"], "risk": "low", "candidates": cands})
+
+    asyncio.run(lifecycle.run_incident(inc["id"], actor="operator"))
+    end = db.get_incident(inc["id"])
+    assert end is not None
+    assert end["status"] == "failed"
+    assert end["status"] != "recovered"
+    assert len(end["verification"]["attempts_log"]) == 2
+
+
+def test_verifier_requires_three_consecutive_passes(monkeypatch):
+    import verifier  # noqa: E402
+
+    async def _no_sleep(_s):
+        return None
+
+    monkeypatch.setattr(verifier.asyncio, "sleep", _no_sleep)
+    seq = [False, True, True, True]
+    idx = {"i": 0}
+
+    async def _fake_health():
+        return {"status": "ok"}
+
+    async def _fake_metrics():
+        return {"mem_pct": 25.0, "latency_ms": 20.0, "cpu_pct": 4.0}
+
+    async def _fake_probe():
+        pos = min(idx["i"], len(seq) - 1)
+        idx["i"] += 1
+        ok = seq[pos]
+        return {"ok": ok, "status_code": 200 if ok else 503, "items_count": 12 if ok else 0, "latency_ms": 18.0 if ok else 2500.0}
+
+    monkeypatch.setattr(verifier.victim_client, "health", _fake_health)
+    monkeypatch.setattr(verifier.victim_client, "metrics", _fake_metrics)
+    monkeypatch.setattr(verifier.victim_client, "probe_products", _fake_probe)
+
+    res = asyncio.run(verifier.verify(before={"mem_pct": 85.0}, attempts=1))
+    assert res["recovered"] is True
+    assert idx["i"] == 4
+
+
+def test_multifault_correlates_and_escalates(monkeypatch):
+    import collector  # noqa: E402
+
+    monkeypatch.setattr(collector, "_schedule_diagnose", lambda *a, **k: None)
+    i1 = collector._open_correlated_incident(
+        "latency_degradation",
+        "warning",
+        {"latency_ms_now": 1100},
+        {"status_code": 200, "ok": True, "items_count": 12, "latency_ms": 1100},
+        {"mem_pct": 30.0},
+        ["WARN slow 1"],
+        "first slow probe",
+    )
+    i2 = collector._open_correlated_incident(
+        "latency_degradation",
+        "critical",
+        {"latency_ms_now": 3100},
+        {"status_code": 200, "ok": True, "items_count": 12, "latency_ms": 3100},
+        {"mem_pct": 32.0},
+        ["ERROR slow 2"],
+        "second critical slow probe",
+    )
+    assert i1 is not None and i2 is not None
+    assert i1["id"] == i2["id"]
+    assert i2["severity"] == "critical"
+    ev = db.list_evidence(i1["id"])
+    assert len([e for e in ev if e["kind"] == "probe"]) == 2
+
+    db.update_incident(i1["id"], status="diagnosed")
+    child = collector._open_correlated_incident(
+        "latency_degradation",
+        "critical",
+        {"latency_ms_now": 3500},
+        {"status_code": 200, "ok": True, "items_count": 12, "latency_ms": 3500},
+        None,
+        [],
+        "fault while diagnosed",
+    )
+    assert child is not None and child["id"] != i1["id"]
+    assert child["correlation_key"].endswith("#2")
+    assert child["evidence"]["parent_incident_id"] == i1["id"]
+
+
+def test_postmortem_contains_evidence_and_attempts():
+    import main  # noqa: E402
+
+    inc = db.create_incident(settings.service_id, {"type": "bad_deploy", "severity": "critical", "evidence": {}})
+    ev_probe_id = db.add_evidence(inc["id"], kind="probe", source="/api/products", query="GET", result={"latency_ms": 2040})
+    db.update_incident(
+        inc["id"],
+        status="recovered",
+        root_cause="Bad release added 2000ms artificial delay.",
+        recommendation={"action": "rollback_deploy", "risk": "medium", "candidates": rca.default_candidates("bad_deploy")},
+        verification={
+            "recovered": True,
+            "duration_s": 6.0,
+            "before": {"mem_pct": 22.0, "latency_ms": 2040.0, "cpu_pct": 5.0},
+            "after": {"mem_pct": 22.0, "latency_ms": 12.0, "cpu_pct": 4.0},
+            "checks": [],
+            "attempts": 2,
+            "attempts_log": [
+                {"attempt": 1, "action": "reset_state", "passed": False},
+                {"attempt": 2, "action": "rollback_deploy", "passed": True},
+            ],
+            "final_action": "rollback_deploy",
+        },
+    )
+    db.append_action(inc["id"], {"ts": 1.0, "step": "execute", "action": "reset_state", "ok": True, "detail": "Attempt 1 ran"})
+    db.append_action(inc["id"], {"ts": 2.0, "step": "execute", "action": "rollback_deploy", "ok": True, "detail": "Attempt 2 rolled back"})
+    resp = main.incident_report(inc["id"])
+    body = resp.body.decode("utf-8")
+    assert ev_probe_id in body
+    assert "Rollback Bad Release" in body or "rollback_deploy" in body
+    assert "Attempt 1 ran" in body and "Attempt 2 rolled back" in body
+
+
+def test_chat_two_step_confirm(monkeypatch):
+    import collector  # noqa: E402
+    import lifecycle  # noqa: E402
+    import main  # noqa: E402
+
+    async def _noop():
+        await asyncio.sleep(0)
+
+    monkeypatch.setattr(collector, "run", _noop)
+    monkeypatch.setattr(runtime, "kill_switch", False)
+
+    calls: list[tuple[str, str]] = []
+
+    async def _fake_approve(iid, action_override=None, actor="operator", ip=""):
+        calls.append((iid, actor))
+        db.update_incident(iid, status="executing")
+        return db.get_incident(iid)
+
+    monkeypatch.setattr(lifecycle, "approve_incident", _fake_approve)
+    inc = db.create_incident(settings.service_id, {"type": "memory_exhaustion", "severity": "warning", "evidence": {}})
+    db.update_incident(inc["id"], status="diagnosed")
+
+    prev_tok = settings.demo_token
+    object.__setattr__(settings, "demo_token", "")
+    try:
+        with TestClient(main.app) as client:
+            r1 = client.post("/api/chat", json={"message": "fix it", "confirm": True}).json()
+            assert r1["needsApproval"] is True
+            tok = r1.get("confirmToken") or ""
+            assert tok
+            assert len(calls) == 0
+
+            r2 = client.post("/api/chat", json={"message": "fix it", "confirm": True, "confirmToken": tok}).json()
+            assert r2["needsApproval"] is False
+            assert calls == [(inc["id"], "chat-confirmed")]
+
+            # Replaying the exact same consumed confirmToken must be rejected
+            db.update_incident(inc["id"], status="diagnosed")
+            r3 = client.post("/api/chat", json={"message": "fix it", "confirm": True, "confirmToken": tok}).json()
+            assert r3["needsApproval"] is True
+            assert len(calls) == 1
+    finally:
+        object.__setattr__(settings, "demo_token", prev_tok)
+
+
+def test_store_logs_requires_token_and_redacts():
+    store_dir = Path(__file__).resolve().parent.parent.parent / "ecommerce-app" / "backend"
+    if str(store_dir) not in sys.path:
+        sys.path.insert(0, str(store_dir))
+    import app as store_app  # noqa: E402
+
+    red = store_app._redact([
+        "User elena@example.com used sk-secret1234567890ab and Bearer mytoken1234567890 card 4532-1111-2222-3333"
+    ])
+    assert "elena@example.com" not in red[0]
+    assert "sk-secret" not in red[0]
+    assert "mytoken1234567890" not in red[0]
+    assert "4532-1111-2222-3333" not in red[0]
+
+    prev_tok = store_app.ADMIN_TOKEN
+    store_app.ADMIN_TOKEN = "store-secret"
+    try:
+        with TestClient(store_app.app) as client:
+            assert client.get("/logs").status_code == 403
+            ok = client.get("/logs", headers={"X-Admin-Token": "store-secret"})
+            assert ok.status_code == 200
+    finally:
+        store_app.ADMIN_TOKEN = prev_tok
+
+
+def test_detector_predictive_warning_below_threshold():
+    # Steady climb: 66% -> 70.5% over 6s (~45%/min), still below the 75% warn line.
+    samples = [{"ts": float(i * 2), "mem_pct": 60.0 + i * 1.5, "latency_ms": 20.0} for i in range(8)]
+    out = detector.evaluate(samples)
+    assert out is not None
+    assert out["type"] == "predictive_warning"
+    assert out["severity"] == "info"
+    assert out["evidence"]["mem_trend_pct_per_min"] > 0
+    assert out["evidence"]["projected_cross_min"] <= 5.0
+
+
+def test_detector_predictive_ignores_flat_low_memory():
+    samples = [{"ts": float(i * 2), "mem_pct": 40.0, "latency_ms": 20.0} for i in range(8)]
+    assert detector.evaluate(samples) is None
+
+
+def test_similar_incidents_reuses_history():
+    import main  # noqa: E402
+
+    a = db.create_incident(settings.service_id, {"type": "bad_deploy", "severity": "critical", "evidence": {}})
+    db.update_incident(
+        a["id"],
+        status="recovered",
+        detected_at=100.0,
+        resolved_at=121.0,
+        verification={"final_action": "rollback_deploy"},
+    )
+    b = db.create_incident(settings.service_id, {"type": "bad_deploy", "severity": "warning", "evidence": {}})
+    res = main.similar_incidents(b["id"])
+    assert res["count"] == 1
+    assert res["resolved"] == 1
+    assert res["lastFinalAction"] == "rollback_deploy"
+    assert res["medianMttrSeconds"] == 21.0
+
+
+def test_stats_reports_downtime_avoided_and_cost():
+    import main  # noqa: E402
+
+    inc = db.create_incident(settings.service_id, {"type": "memory_exhaustion", "severity": "warning", "evidence": {}})
+    db.update_incident(inc["id"], status="recovered", detected_at=200.0, resolved_at=220.0, cost_usd=0.0004)
+    out = main.stats()
+    assert out["recovered"] >= 1
+    assert out["manual_mttr_baseline_s"] == settings.manual_mttr_baseline_s
+    assert out["downtime_avoided_s"] >= settings.manual_mttr_baseline_s - 20.0
+    assert out["cost_per_incident_usd"] > 0
+
