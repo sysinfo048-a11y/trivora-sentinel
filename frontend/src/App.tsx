@@ -140,6 +140,8 @@ export function App() {
   const [showSimModal, setShowSimModal] = useState<boolean>(false);
   const [showAiModal, setShowAiModal] = useState<boolean>(false);
   const [showPitchGuide, setShowPitchGuide] = useState<boolean>(false);
+  const [showStorePreview, setShowStorePreview] = useState<boolean>(false);
+  const [storePreviewNonce, setStorePreviewNonce] = useState<number>(1);
   const [showNotifPopover, setShowNotifPopover] = useState<boolean>(false);
   const [simulating, setSimulating] = useState<boolean>(false);
   const [alertOpenNonce, setAlertOpenNonce] = useState<number>(0);
@@ -1230,6 +1232,23 @@ export function App() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => {
+                  setShowStorePreview((v) => !v);
+                  setStorePreviewNonce((n) => n + 1);
+                }}
+                className={`h-8 px-3 rounded-[8px] border text-[12px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  showStorePreview
+                    ? "bg-emerald-500/25 border-emerald-400/60 text-emerald-100 shadow-[0_0_14px_rgba(16,185,129,0.28)]"
+                    : "bg-white/10 hover:bg-white/20 border-white/20 text-slate-100"
+                }`}
+                title="Show live Nuvé. Storefront side-by-side right inside Sentinel for projector demos"
+              >
+                <Monitor className="w-3.5 h-3.5 text-emerald-300" />
+                <span>Live Store Preview</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setShowPitchGuide((v) => !v)}
                 className={`h-8 px-3 rounded-[8px] border text-[12px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                   showPitchGuide
@@ -1688,24 +1707,170 @@ export function App() {
                 <div className="flex flex-wrap items-center gap-4 tabular-nums">
                   <span>
                     Downtime Avoided:{" "}
-                    <strong className="text-emerald-400 font-semibold">
+                    <strong className="text-emerald-300 font-semibold">
                       {Math.round((data.kpis.downtimeAvoidedSec ?? 0) / 60)}m ({data.kpis.downtimeAvoidedSec ?? 0}s)
                     </strong>{" "}
-                    <span className="text-zinc-500">
-                      (vs {data.kpis.manualBaselineSec ?? 1800}s manual assumption)
+                    <span className="text-slate-300">
+                      (vs {data.kpis.manualBaselineSec ?? 1800}s manual baseline)
                     </span>
                   </span>
                   <span>
                     Cost / Incident:{" "}
-                    <strong className="text-[#38BDF8] font-semibold">
+                    <strong className="text-sky-300 font-semibold">
                       ${(data.kpis.costPerIncidentUsd ?? 0).toFixed(5)}
                     </strong>
                   </span>
                 </div>
-                <span className="text-[11px] text-zinc-500 tabular-nums">
-                  Auto-healed: {data.kpis.autoHealedCount} · Avg MTTR: {data.kpis.mttrAvgSec}s
+                <span className="text-[11px] text-slate-200 tabular-nums">
+                  Auto-healed: <strong className="text-white">{data.kpis.autoHealedCount}</strong> · Avg MTTR:{" "}
+                  <strong className="text-white">{data.kpis.mttrAvgSec}s</strong>
                 </span>
               </div>
+
+              {/* Animated Live System Flow Topology (Judge Visual Highlight) */}
+              {(() => {
+                const srv = data.servers[0];
+                const actInc = data.incidents.find((i) => i.status !== "Resolved" && i.status !== "Rejected");
+                const isCrit = srv?.status === "Critical";
+                const isWarn = srv?.status === "Warning";
+                const isHeal = srv?.status === "Healing";
+                const pulseColor = isCrit
+                  ? "bg-red-400 shadow-[0_0_10px_#f87171]"
+                  : isHeal
+                  ? "bg-sky-400 shadow-[0_0_10px_#38bdf8]"
+                  : isWarn
+                  ? "bg-amber-400 shadow-[0_0_10px_#fbbf24]"
+                  : "bg-emerald-400 shadow-[0_0_10px_#34d399]";
+                const flowNodes = [
+                  {
+                    title: "Shopper Traffic",
+                    sub: `${srv?.networkMbps ?? 0} Mbps live`,
+                    status: "Active",
+                    tone: "border-white/25 text-sky-200",
+                    onClick: () => {
+                      setShowStorePreview(true);
+                      setStorePreviewNonce((n) => n + 1);
+                    },
+                  },
+                  {
+                    title: "Nuvé. Storefront",
+                    sub: `${srv?.responseMs ?? 0} ms · CPU ${srv?.cpu ?? 0}%`,
+                    status: srv?.status ?? "Healthy",
+                    tone: isCrit
+                      ? "border-red-400/60 bg-red-500/15 text-red-200"
+                      : isWarn
+                      ? "border-amber-400/60 bg-amber-500/15 text-amber-100"
+                      : "border-emerald-400/50 bg-emerald-500/12 text-emerald-200",
+                    onClick: () => openServerInspect(srv?.id || "nuve-store-01"),
+                  },
+                  {
+                    title: "Trivora AI Brain",
+                    sub: data.settings.aiModel || "gemma-4-31b-it",
+                    status: actInc ? actInc.status : "Watching 1s",
+                    tone: actInc ? "border-orange-400/60 bg-orange-500/15 text-orange-100" : "border-white/25 text-violet-200",
+                    onClick: () => (actInc ? openIncidentInspect(actInc) : setActiveNav("ai-agents")),
+                  },
+                  {
+                    title: "Fix & 3x Verify",
+                    sub: `${data.kpis.autoHealedCount} verified fixes`,
+                    status: isHeal ? "Verifying..." : "Ready",
+                    tone: "border-white/25 text-emerald-200",
+                    onClick: () => setActiveNav("alerts-incidents"),
+                  },
+                ];
+
+                return (
+                  <div className="glass-card rounded-[12px] p-3.5">
+                    <div className="flex items-center justify-between mb-2.5 px-1">
+                      <span className="text-[11.5px] font-semibold text-white">
+                        Live Autonomous Pipeline Flow <span className="text-slate-300 font-normal ml-1">(click any step to inspect)</span>
+                      </span>
+                      <span className="text-[11px] text-slate-200 tabular-nums">
+                        End-to-end health signal: <strong className="text-white">{srv?.status ?? "Healthy"}</strong>
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 items-center gap-2">
+                      {flowNodes.map((n, idx) => (
+                        <React.Fragment key={n.title}>
+                          <button
+                            type="button"
+                            onClick={n.onClick}
+                            className={`text-left px-3 py-2 rounded-lg glass-inset hover:bg-white/15 border transition-all cursor-pointer ${n.tone}`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[12px] font-bold text-white truncate">{n.title}</span>
+                              <span className="text-[10px] font-semibold opacity-90 shrink-0">{n.status}</span>
+                            </div>
+                            <div className="text-[10.5px] text-slate-200 truncate mt-0.5 tabular-nums">{n.sub}</div>
+                          </button>
+                          {idx < flowNodes.length - 1 && (
+                            <div className="hidden lg:block relative h-[2px] bg-white/15 rounded-full overflow-hidden">
+                              <span
+                                className={`signal-packet absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full ${pulseColor}`}
+                                style={{ animationDelay: `${idx * 0.45}s` }}
+                              />
+                            </div>
+                          )}
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Optional Live Side-by-Side Storefront Preview for Single-Screen Judge Demos */}
+              {showStorePreview && storeUrl && (
+                <div className="glass-card rounded-[12px] overflow-hidden animate-card-enter">
+                  <div className="px-4 py-2.5 border-b border-white/15 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-[12.5px] font-semibold text-white">
+                      <span className={`w-2 h-2 rounded-full ${data.servers[0]?.status === "Critical" ? "bg-red-500 animate-ping" : "bg-emerald-400 animate-pulse"}`} />
+                      <span>Live Storefront Window ({storeUrl})</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setStorePreviewNonce((n) => n + 1)}
+                        className="px-2.5 py-1 rounded bg-white/12 hover:bg-white/20 border border-white/20 text-[11px] text-white cursor-pointer"
+                      >
+                        Reload Store View
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleCrashTargetSite();
+                          window.setTimeout(() => setStorePreviewNonce((n) => n + 1), 1200);
+                        }}
+                        className="px-2.5 py-1 rounded bg-red-500/20 hover:bg-red-500/30 border border-red-400/50 text-[11px] text-red-200 font-semibold cursor-pointer"
+                      >
+                        Crash &amp; Watch Here
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleResetAll();
+                          window.setTimeout(() => setStorePreviewNonce((n) => n + 1), 1200);
+                        }}
+                        className="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-[11px] text-emerald-200 font-semibold cursor-pointer"
+                      >
+                        Restore &amp; Reload
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowStorePreview(false)}
+                        className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-[11px] text-slate-200 cursor-pointer"
+                      >
+                        Close
+                      </button>
+                    </div>
+                  </div>
+                  <iframe
+                    key={storePreviewNonce}
+                    src={storeUrl}
+                    title="Live Nuvé Storefront Preview"
+                    className="w-full h-[360px] bg-white"
+                  />
+                </div>
+              )}
 
               {/* Row 2: Response Time Chart + Resource Usage */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
