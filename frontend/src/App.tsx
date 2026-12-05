@@ -1129,27 +1129,14 @@ export function App() {
             <button
               type="button"
               onClick={() => setShowNotifPopover((v) => !v)}
-              className="relative w-8 h-8 rounded-[7px] hover:bg-[#16161B] text-zinc-400 hover:text-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
+              className="relative w-8 h-8 rounded-[8px] bg-white/10 hover:bg-white/20 border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+              title="Recent Alerts"
             >
               <Bell className="w-4 h-4" />
               {activeIncidentCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#E85D2A]" />
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F97316] shadow-[0_0_8px_#f97316]" />
               )}
             </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveNav("architecture")}
-              className="w-8 h-8 rounded-[7px] hover:bg-[#16161B] text-zinc-400 hover:text-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <Moon className="w-4 h-4" />
-            </button>
-
-            <div className="h-8 px-2.5 rounded-[7px] hover:bg-[#16161B] text-zinc-300 text-[12px] flex items-center gap-1.5 cursor-pointer">
-              <Globe className="w-3.5 h-3.5 text-zinc-400" />
-              <span>Eng</span>
-              <ChevronDown className="w-3 h-3 text-zinc-500" />
-            </div>
 
             {showNotifPopover && (
               <div className="absolute right-0 top-10 z-40 w-[300px] rounded-[9px] bg-[#131318] border border-[#25252E] shadow-2xl p-3 space-y-2">
@@ -1377,164 +1364,12 @@ export function App() {
             />
           ) : (
             <>
-              {/* Live Website Health & Quick Outage / Alert Banner */}
+              {/* Unified 2-Column Mission Control Hero Bento */}
               {(() => {
                 const liveSrv = data.servers[0];
                 const activeInc = data.incidents.find(
                   (i) => i.status !== "Resolved" && i.status !== "Rejected"
                 );
-                const hasProblem =
-                  !!activeInc ||
-                  liveSrv?.status === "Critical" ||
-                  liveSrv?.status === "Warning";
-
-                if (hasProblem) {
-                  return (
-                    <div className="rounded-[12px] p-3.5 bg-gradient-to-r from-[#281014] via-[#1C1013] to-[#141115] border border-red-500/50 shadow-[0_0_32px_rgba(239,68,68,0.18)] flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <span className="w-3 h-3 rounded-full bg-red-500 animate-ping shrink-0" />
-                        <div>
-                          <div className="text-[13px] font-bold text-red-200">
-                            Shoppers Affected: {activeInc?.title || "Nuvé. Website is Down or Running Very Slowly"}
-                          </div>
-                          <div className="text-[12px] text-slate-100 mt-0.5">
-                            {activeInc?.rootCauseSummary ||
-                              "Visitors are waiting too long or seeing errors right now. Click Fix Website Now to restore normal speed safely."}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setAlertOpenNonce((n) => n + 1)}
-                          className="h-8 px-3 rounded-lg bg-white/12 hover:bg-white/20 border border-white/25 text-white text-[11.5px] font-medium cursor-pointer"
-                        >
-                          See What Happened
-                        </button>
-                        {activeInc && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const act =
-                                activeInc.recommendedActions.find((a) => a.status === "recommended")?.id ??
-                                activeInc.recommendedActions[0]?.id ??
-                                "reset_state";
-                              handleRemediate(activeInc.id, act, true);
-                            }}
-                            className="h-8 px-4 rounded-lg bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:brightness-110 text-white text-[12px] font-semibold shadow-[0_0_20px_rgba(232,93,42,0.45)] cursor-pointer"
-                          >
-                            Fix Website Now
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                }
-
-                return (
-                  <div className="space-y-3">
-                    {/* Human Status Story Card — Plain-English Overview for Judges & Shop Owners */}
-                    <div className="glass-card rounded-[12px] p-4 border-l-4 border-l-emerald-400 flex flex-wrap items-center justify-between gap-3">
-                      <div className="space-y-1 max-w-3xl">
-                        <div className="flex items-center gap-2 text-[12px] font-bold text-emerald-300">
-                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                          <span>Nuvé. Shop Is Running Smoothly for Visitors</span>
-                        </div>
-                        <p className="text-[12.5px] text-slate-100 leading-relaxed">
-                          Pages are opening in about <strong className="text-white">{liveSrv?.responseMs ?? 22} ms</strong> and the server is using{" "}
-                          <strong className="text-white">{liveSrv?.memory ?? 12}% memory</strong> and{" "}
-                          <strong className="text-white">{liveSrv?.cpu ?? 0}% processor power</strong>. Shoppers can browse products and check out comfortably right now.
-                        </p>
-                      </div>
-                      <span className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-semibold">
-                        All Clear · Watching Every Second
-                      </span>
-                    </div>
-
-                    <div className="glass-card rounded-[12px] px-4 py-2.5 border-emerald-400/35 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 text-[12px]">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                        <span className="font-semibold text-emerald-300">Try a Live Demo Test:</span>
-                        <span className="text-slate-200 hidden sm:inline">Break the store below to watch Trivora catch &amp; fix it</span>
-                      </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-slate-300 mr-1">Demo Triggers:</span>
-                      <button
-                        type="button"
-                        disabled={simulating}
-                        onClick={async () => {
-                          setSimulating(true);
-                          try {
-                            await api.simulateFailure({ scenario: "memory_leak" });
-                            await loadDashboard();
-                          } finally {
-                            setSimulating(false);
-                          }
-                        }}
-                        className="px-2.5 py-1 rounded-md bg-[#23190F] hover:bg-[#312214] border border-amber-400/50 text-amber-200 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
-                        title="Triggers Pre-Crash Warning first (~6s), then OOM Crash (503) + Big Alert"
-                      >
-                        ⚡ Pre-Crash → Crash
-                      </button>
-                      <button
-                        type="button"
-                        disabled={simulating}
-                        onClick={handleSlowTargetSite}
-                        className="px-2.5 py-1 rounded-md bg-[#1B1811] hover:bg-[#272115] border border-amber-500/30 text-amber-300 text-[11px] font-medium cursor-pointer disabled:opacity-50"
-                      >
-                        Make Slow
-                      </button>
-                      <button
-                        type="button"
-                        disabled={simulating}
-                        onClick={handleStuckTargetSite}
-                        className="px-2.5 py-1 rounded-md bg-[#221412] hover:bg-[#2F1A17] border border-orange-500/35 text-orange-300 text-[11px] font-medium cursor-pointer disabled:opacity-50"
-                      >
-                        Make Stuck
-                      </button>
-                      <button
-                        type="button"
-                        disabled={simulating}
-                        onClick={handleCrashTargetSite}
-                        className="px-2.5 py-1 rounded-md bg-[#241114] hover:bg-[#32161A] border border-red-500/35 text-red-300 text-[11px] font-medium cursor-pointer disabled:opacity-50"
-                      >
-                        Take Down (503)
-                      </button>
-                      <button
-                        type="button"
-                        disabled={simulating}
-                        onClick={handleKillTargetSite}
-                        className="px-2.5 py-1 rounded-md bg-[#2A0E12] hover:bg-[#3A1318] border border-red-500/50 text-red-400 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
-                      >
-                        Kill Server
-                      </button>
-                      <button
-                        type="button"
-                        disabled={simulating}
-                        onClick={handleBadDeployTargetSite}
-                        className="px-2.5 py-1 rounded-md bg-[#1F1512] hover:bg-[#2E1E19] border border-[#E85D2A]/45 text-amber-200 text-[11px] font-medium cursor-pointer disabled:opacity-50"
-                        title="Writes slow_ms=2000 into deploy.json so reset fails verification and rollback is required"
-                      >
-                        Bad Deploy (trap)
-                      </button>
-                      <button
-                        type="button"
-                        disabled={simulating}
-                        onClick={handleRoulette}
-                        className="px-2.5 py-1 rounded-md bg-[#24120D] hover:bg-[#341911] border border-[#E85D2A]/50 text-[#F97316] text-[11px] font-semibold cursor-pointer disabled:opacity-50"
-                        title="Randomly triggers a real problem without telling the AI which one"
-                      >
-                        🎲 Surprise Problem
-                      </button>
-                    </div>
-                  </div>
-                  </div>
-                );
-              })()}
-
-              {/* Live 4-Step AI Recovery Progress Strip */}
-              {(() => {
                 const latestInc = data.incidents[0];
                 const st = latestInc?.status;
                 const stepIdx = !latestInc
@@ -1546,48 +1381,187 @@ export function App() {
                   : st === "Awaiting Approval"
                   ? 2
                   : 1;
+                const hasProblem =
+                  !!activeInc ||
+                  liveSrv?.status === "Critical" ||
+                  liveSrv?.status === "Warning";
                 const steps = [
-                  { num: 1, title: "1. Keeping Watch", sub: "Checks shopper speed every 1s" },
-                  { num: 2, title: "2. Finding Why", sub: "Reads safe logs with AI" },
-                  { num: 3, title: "3. Repairing Safely", sub: "One-click clean recovery" },
-                  { num: 4, title: "4. Proving It Works", sub: "Passes 3 live shopper tests" },
+                  { num: 1, title: "1. Watch" },
+                  { num: 2, title: "2. Why" },
+                  { num: 3, title: "3. Fix" },
+                  { num: 4, title: "4. Verify" },
                 ];
+
                 return (
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-                    {steps.map((s) => {
-                      const done = stepIdx >= s.num;
-                      const active = stepIdx === s.num - 1 && latestInc && st !== "Resolved";
-                      return (
-                        <div
-                          key={s.num}
-                          className={`px-3.5 py-2.5 rounded-[10px] border backdrop-blur-xl flex items-center gap-2.5 transition-all ${
-                            done
-                              ? "bg-emerald-400/18 border-emerald-300/45 shadow-[0_4px_18px_rgba(16,185,129,0.16)]"
-                              : active
-                              ? "bg-orange-500/22 border-orange-400/60 shadow-[0_4px_20px_rgba(249,115,22,0.25)]"
-                              : "bg-white/[0.08] border-white/20"
-                          }`}
-                        >
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+                    {/* Left Bento: Human Shopper Story + Integrated 4-Step Progress */}
+                    <div
+                      className={`lg:col-span-7 glass-card rounded-[13px] p-4 flex flex-col justify-between gap-3 border-l-4 ${
+                        hasProblem ? "border-l-red-400" : "border-l-emerald-400"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="space-y-1">
                           <div
-                            className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
-                              done
-                                ? "bg-emerald-500 text-black"
-                                : active
-                                ? "bg-[#E85D2A] text-white animate-pulse"
-                                : "bg-[#1C1C23] text-zinc-400"
+                            className={`flex items-center gap-2 text-[12px] font-bold ${
+                              hasProblem ? "text-red-300" : "text-emerald-300"
                             }`}
                           >
-                            {done ? "✓" : s.num}
+                            <span
+                              className={`w-2.5 h-2.5 rounded-full ${
+                                hasProblem ? "bg-red-500 animate-ping" : "bg-emerald-400 animate-pulse"
+                              }`}
+                            />
+                            <span>
+                              {hasProblem
+                                ? `Shoppers Affected: ${activeInc?.title || "Website Slow or Offline"}`
+                                : "Nuvé. Shop Is Fast & Healthy for Visitors"}
+                            </span>
                           </div>
-                          <div className="min-w-0">
-                            <div className="text-[12px] font-semibold text-zinc-100 truncate">
-                              {s.title}
-                            </div>
-                            <div className="text-[10.5px] text-zinc-400 truncate">{s.sub}</div>
-                          </div>
+                          <p className="text-[12.5px] text-slate-100 leading-relaxed">
+                            {hasProblem
+                              ? activeInc?.rootCauseSummary ||
+                                "Visitors are waiting too long or seeing an error right now. Click Fix Website Now to recover cleanly."
+                              : `Pages open in ${liveSrv?.responseMs ?? 22} ms, memory is ${liveSrv?.memory ?? 12}%, and CPU is ${liveSrv?.cpu ?? 0}%. Customers can browse and buy smoothly.`}
+                          </p>
                         </div>
-                      );
-                    })}
+
+                        {hasProblem && (
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setAlertOpenNonce((n) => n + 1)}
+                              className="h-8 px-3 rounded-lg bg-white/12 hover:bg-white/20 border border-white/25 text-white text-[11.5px] font-medium cursor-pointer"
+                            >
+                              Details
+                            </button>
+                            {activeInc && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const act =
+                                    activeInc.recommendedActions.find((a) => a.status === "recommended")?.id ??
+                                    activeInc.recommendedActions[0]?.id ??
+                                    "reset_state";
+                                  handleRemediate(activeInc.id, act, true);
+                                }}
+                                className="h-8 px-3.5 rounded-lg bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:brightness-110 text-white text-[12px] font-semibold shadow-[0_0_20px_rgba(232,93,42,0.45)] cursor-pointer"
+                              >
+                                Fix Website Now
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Compact 4-Step Recovery Pill Strip */}
+                      <div className="grid grid-cols-4 gap-2 pt-1">
+                        {steps.map((s) => {
+                          const done = stepIdx >= s.num;
+                          const active = stepIdx === s.num - 1 && latestInc && st !== "Resolved";
+                          return (
+                            <div
+                              key={s.num}
+                              className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 transition-all ${
+                                done
+                                  ? "bg-emerald-400/18 border-emerald-300/45 text-emerald-100"
+                                  : active
+                                  ? "bg-orange-500/25 border-orange-400/60 text-white animate-pulse"
+                                  : "bg-white/[0.06] border-white/15 text-slate-200"
+                              }`}
+                            >
+                              <span
+                                className={`w-4 h-4 rounded-full text-[9.5px] font-bold flex items-center justify-center shrink-0 ${
+                                  done ? "bg-emerald-400 text-slate-950" : active ? "bg-[#F97316] text-white" : "bg-white/15 text-white"
+                                }`}
+                              >
+                                {done ? "✓" : s.num}
+                              </span>
+                              <span className="truncate">{s.title}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Right Bento: 1-Click Judge Demo Launchpad */}
+                    <div className="lg:col-span-5 glass-card rounded-[13px] p-4 flex flex-col justify-between gap-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[12px] font-bold text-white">Live Judge Demo Triggers</span>
+                        <span className="text-[10.5px] text-slate-200">Test any failure in 1 click</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={simulating}
+                          onClick={handleSlowTargetSite}
+                          className="px-3 py-2 rounded-lg bg-amber-500/18 hover:bg-amber-500/28 border border-amber-400/40 text-amber-100 text-[11.5px] font-semibold text-left cursor-pointer disabled:opacity-50 transition-colors"
+                        >
+                          ⚡ Make Store Slow
+                        </button>
+                        <button
+                          type="button"
+                          disabled={simulating}
+                          onClick={handleCrashTargetSite}
+                          className="px-3 py-2 rounded-lg bg-red-500/18 hover:bg-red-500/28 border border-red-400/40 text-red-100 text-[11.5px] font-semibold text-left cursor-pointer disabled:opacity-50 transition-colors"
+                        >
+                          🔥 Crash Store (503)
+                        </button>
+                        <button
+                          type="button"
+                          disabled={simulating}
+                          onClick={async () => {
+                            setSimulating(true);
+                            try {
+                              await api.simulateFailure({ scenario: "memory_leak" });
+                              await loadDashboard();
+                            } finally {
+                              setSimulating(false);
+                            }
+                          }}
+                          className="px-3 py-2 rounded-lg bg-orange-500/18 hover:bg-orange-500/28 border border-orange-400/40 text-orange-100 text-[11.5px] font-semibold text-left cursor-pointer disabled:opacity-50 transition-colors"
+                        >
+                          📈 Memory Leak
+                        </button>
+                        <button
+                          type="button"
+                          disabled={simulating}
+                          onClick={handleRoulette}
+                          className="px-3 py-2 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/45 text-violet-100 text-[11.5px] font-semibold text-left cursor-pointer disabled:opacity-50 transition-colors"
+                        >
+                          🎲 Surprise Bug
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px]">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={simulating}
+                            onClick={handleBadDeployTargetSite}
+                            className="text-amber-200 hover:text-white underline decoration-dotted cursor-pointer"
+                          >
+                            Bad Deploy Trap
+                          </button>
+                          <span className="text-white/30">·</span>
+                          <button
+                            type="button"
+                            disabled={simulating}
+                            onClick={handleStuckTargetSite}
+                            className="text-orange-200 hover:text-white underline decoration-dotted cursor-pointer"
+                          >
+                            504 Freeze
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={simulating}
+                          onClick={handleResetAll}
+                          className="text-emerald-300 hover:text-emerald-200 font-semibold cursor-pointer"
+                        >
+                          ✓ Restore Store Healthy
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 );
               })()}

@@ -57,11 +57,18 @@ const SegmentedBar: React.FC<{ label: string; value: number; unit?: string; warn
 export const ResourceUsagePanel: React.FC<Props> = React.memo(
   ({ usage, anomalies, onInspectAnomaly }) => {
     const netPct = Math.min(100, Math.round((usage.networkTx / 50) * 100));
+    const cpuPen = usage.cpuLoad >= 80 ? Math.min(40, (usage.cpuLoad - 60) * 0.9) : Math.max(0, (usage.cpuLoad - 50) * 0.2);
+    const memPen = usage.memory >= 75 ? Math.min(40, (usage.memory - 55) * 0.9) : Math.max(0, (usage.memory - 50) * 0.15);
+    const anomPen = anomalies.length > 0 ? 18 : 0;
+    const healthScore = Math.max(8, Math.min(100, Math.round(100 - cpuPen - memPen - anomPen)));
+    const ringCircumference = 2 * Math.PI * 20;
+    const ringOffset = ringCircumference * (1 - healthScore / 100);
+    const scoreStroke = healthScore >= 85 ? "#34D399" : healthScore >= 60 ? "#FBBF24" : "#F87171";
 
     return (
       <div className="glass-card rounded-[12px] flex flex-col justify-between transition-colors h-full">
-        {/* Header */}
-        <div className="px-4 py-3 border-b border-white/15 flex items-center justify-between">
+        {/* Header with Overall Shop Health Ring */}
+        <div className="px-4 py-3 border-b border-white/15 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="w-7 h-7 rounded-[7px] bg-sky-400/20 border border-sky-300/45 flex items-center justify-center text-sky-200">
               <Activity className="w-3.5 h-3.5" />
@@ -73,9 +80,27 @@ export const ResourceUsagePanel: React.FC<Props> = React.memo(
               <span className="text-emerald-300 text-[11px] font-medium ml-1.5">(Live)</span>
             </div>
           </div>
-          <span className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-white tabular-nums font-semibold">
-            Nuvé Store
-          </span>
+
+          <div className="flex items-center gap-2">
+            <div className="relative w-11 h-11 flex items-center justify-center shrink-0" title="Overall live store health score">
+              <svg className="w-11 h-11 -rotate-90" viewBox="0 0 48 48">
+                <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="4" />
+                <circle
+                  cx="24"
+                  cy="24"
+                  r="20"
+                  fill="none"
+                  stroke={scoreStroke}
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeDasharray={ringCircumference}
+                  strokeDashoffset={ringOffset}
+                  className="transition-all duration-500"
+                />
+              </svg>
+              <span className="absolute text-[11px] font-bold text-white tabular-nums">{healthScore}</span>
+            </div>
+          </div>
         </div>
 
         {/* Segmented Meters */}
