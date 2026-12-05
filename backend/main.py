@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import json
 import os
 import random
@@ -460,6 +462,7 @@ async def demo_reset() -> dict:
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=500)
     confirm: bool = False
+    confirmToken: str = ""
 
 
 class ApiKeyRequest(BaseModel):
@@ -515,6 +518,35 @@ async def reanalyze_incident(iid: str) -> Incident:
     return ui_adapter._incident(db.get_incident(iid) or inc)
 
 
+def _issue_chat_confirm_token(iid: str, ttl_s: int = 120) -> str:
+    exp = int(time.time()) + ttl_s
+    sig = hmac.new(runtime.chat_confirm_secret, f"{iid}:{exp}".encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{iid}:{exp}:{sig}"
+
+
+def _consume_chat_confirm_token(token: str, iid: str) -> bool:
+    parts = (token or "").strip().split(":")
+    if len(parts) != 3:
+        return False
+    tok_iid, exp_str, sig = parts
+    try:
+        exp = int(exp_str)
+    except ValueError:
+        return False
+    if tok_iid != iid or exp < int(time.time()):
+        return False
+    expected = hmac.new(runtime.chat_confirm_secret, f"{tok_iid}:{exp}".encode("utf-8"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return False
+    if token in runtime.consumed_chat_tokens:
+        return False
+    runtime.consumed_chat_tokens.add(token)
+    if len(runtime.consumed_chat_tokens) > 512:
+        now = int(time.time())
+        runtime.consumed_chat_tokens = {t for t in runtime.consumed_chat_tokens if int(t.split(":")[1]) >= now}
+    return True
+
+
 @app.post("/api/chat", dependencies=[Depends(auth.check_chat_rate_limit)])
 async def trivora_chat(req: ChatRequest, request: Request) -> dict:
     import re
@@ -526,30 +558,42 @@ async def trivora_chat(req: ChatRequest, request: Request) -> dict:
     recent_incs = db.list_incidents(5)
     logs_tail = sanitizer.clean_logs(collector.cached_logs()[-6:])["lines"]
 
-    # Never allow chat to bypass approval gate unless explicitly confirmed AND authenticated
+    # Two-step operator approval gate: single-call confirm without valid unused HMAC confirmToken never executes
     if re.search(r"\b(fix|heal|restart|restore|recover|rollback)\b", lower):
         if active and active["status"] in ("detected", "diagnosed", "failed"):
             has_token = auth.verify_demo_token_value(request.headers.get("X-Demo-Token"))
-            if req.confirm and has_token and not runtime.kill_switch:
-                ip = request.client.host if request.client else ""
-                await lifecycle.approve_incident(active["id"], actor="chat-confirmed", ip=ip)
-                return {
-                    "agent": "TRIVORA",
-                    "mode": "local-ops",
-                    "reply": f"Approved with operator confirmation. Executing fix for incident {active['id']} now.",
-                    "incidentId": active["id"],
-                    "needsApproval": False,
-                    "suggestedAction": "open_rca",
-                }
+            ip = request.client.host if request.client else ""
+            if req.confirm and req.confirmToken and has_token and not runtime.kill_switch:
+                if _consume_chat_confirm_token(req.confirmToken, active["id"]):
+                    db.add_audit_event(
+                        actor="chat-confirmed",
+                        ip=ip,
+                        action="chat_approve",
+                        target=active["id"],
+                        decision="allowed",
+                        reason="Two-step chat HMAC confirmToken verified",
+                    )
+                    await lifecycle.approve_incident(active["id"], actor="chat-confirmed", ip=ip)
+                    return {
+                        "agent": "TRIVORA",
+                        "mode": "local-ops",
+                        "reply": f"Approved with two-step confirmation. Executing fix for incident {active['id']} now.",
+                        "incidentId": active["id"],
+                        "needsApproval": False,
+                        "confirmToken": None,
+                        "suggestedAction": "open_rca",
+                    }
+            fresh_tok = _issue_chat_confirm_token(active["id"])
             return {
                 "agent": "TRIVORA",
                 "mode": "local-ops",
                 "reply": (
-                    f"Incident {active['id']} requires operator approval before changing the server. "
-                    "Use the Fix & Restore button in the alert or drawer to authorize execution."
+                    f"Incident {active['id']} requires two-step operator approval before modifying the server. "
+                    "Click Approve & Execute below or use the Incident Drawer."
                 ),
                 "incidentId": active["id"],
                 "needsApproval": True,
+                "confirmToken": fresh_tok,
                 "suggestedAction": "approve_heal",
             }
         return {

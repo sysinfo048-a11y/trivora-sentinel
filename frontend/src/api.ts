@@ -125,16 +125,18 @@ export const api = {
   },
   chat: async (
     message: string,
-    confirm = false
+    confirm = false,
+    confirmToken = ""
   ): Promise<{
     agent: string;
     mode: "llm" | "local-ops";
     reply: string;
     incidentId?: string | null;
     needsApproval?: boolean;
+    confirmToken?: string | null;
     suggestedAction?: string | null;
   }> => {
-    const { data } = await http.post("/chat", { message, confirm });
+    const { data } = await http.post("/chat", { message, confirm, confirmToken });
     return data;
   },
   reanalyzeIncident: async (incidentId: string): Promise<Incident> => {

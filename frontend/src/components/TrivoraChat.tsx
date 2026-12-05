@@ -15,6 +15,8 @@ interface ChatMessage {
   role: "user" | "assistant";
   text: string;
   mode?: "llm" | "local-ops";
+  needsApproval?: boolean;
+  confirmToken?: string | null;
   suggestedAction?: string | null;
   incidentId?: string | null;
 }
@@ -73,6 +75,8 @@ export const TrivoraChat: React.FC<Props> = ({
           role: "assistant",
           text: resp.reply,
           mode: resp.mode,
+          needsApproval: resp.needsApproval,
+          confirmToken: resp.confirmToken,
           suggestedAction: resp.suggestedAction,
           incidentId: resp.incidentId,
         },
@@ -267,15 +271,50 @@ export const TrivoraChat: React.FC<Props> = ({
                 >
                   {m.text}
                 </div>
-                {m.role === "assistant" && m.incidentId && m.suggestedAction === "approve_heal" && (
+                {m.role === "assistant" && m.incidentId && m.needsApproval && m.confirmToken ? (
                   <button
                     type="button"
-                    onClick={() => onHealIncident(m.incidentId!)}
+                    disabled={busy}
+                    onClick={async () => {
+                      if (busy || !m.confirmToken) return;
+                      setBusy(true);
+                      try {
+                        const res = await api.chat("confirm fix", true, m.confirmToken);
+                        setMessages((prev) => [
+                          ...prev,
+                          {
+                            id: `a-conf-${Date.now()}`,
+                            role: "assistant",
+                            text: res.reply,
+                            mode: res.mode,
+                            needsApproval: res.needsApproval,
+                            confirmToken: res.confirmToken,
+                            suggestedAction: res.suggestedAction,
+                            incidentId: res.incidentId,
+                          },
+                        ]);
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
                     className="mt-1.5 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium flex items-center gap-1 cursor-pointer"
                   >
                     <Zap className="w-3 h-3" />
-                    <span>Approve &amp; Heal Nuvé.</span>
+                    <span>Approve &amp; Execute</span>
                   </button>
+                ) : (
+                  m.role === "assistant" &&
+                  m.incidentId &&
+                  m.suggestedAction === "approve_heal" && (
+                    <button
+                      type="button"
+                      onClick={() => onHealIncident(m.incidentId!)}
+                      className="mt-1.5 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium flex items-center gap-1 cursor-pointer"
+                    >
+                      <Zap className="w-3 h-3" />
+                      <span>Approve &amp; Heal Nuvé.</span>
+                    </button>
+                  )
                 )}
                 {m.role === "assistant" && m.incidentId && m.suggestedAction === "open_rca" && (
                   <button

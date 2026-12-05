@@ -1,6 +1,7 @@
 """Runtime-tunable policy. The settings screen writes here; the detector and the
 collector read here. Defaults come from env so a fresh deploy behaves the same.
 """
+import secrets
 from config import settings
 
 SENSITIVITY_THRESHOLD = {"strict": 70.0, "standard": 75.0, "relaxed": 85.0}
@@ -23,6 +24,8 @@ class Runtime:
         )
         self.kill_switch: bool = settings.kill_switch_default
         self.replay_mode: bool = settings.replay_mode
+        self.chat_confirm_secret: bytes = secrets.token_bytes(32)
+        self.consumed_chat_tokens: set[str] = set()
 
     def set_sensitivity(self, value: str) -> None:
         if value not in SENSITIVITY_THRESHOLD:
