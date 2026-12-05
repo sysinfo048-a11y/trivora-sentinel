@@ -29,20 +29,14 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: VICTIM_URL
-        fromService:
-          type: web
-          name: nuve-store
-          property: hostport
+        value: https://nuve-store-sucj.onrender.com
       - key: VICTIM_ADMIN_TOKEN
         fromService:
           type: web
           name: nuve-store
           envVarKey: VICTIM_ADMIN_TOKEN
       - key: PUBLIC_STORE_URL
-        fromService:
-          type: web
-          name: nuve-store
-          property: host
+        value: https://nuve-store-sucj.onrender.com
       - key: CORS_ORIGINS
         value: https://trivora-sentinel.onrender.com,https://trivora-sentinel-live.vercel.app,http://127.0.0.1:8000
       - key: DEMO_TOKEN
