@@ -6,7 +6,43 @@ const http = axios.create({
   timeout: 15000,
 });
 
+export const DEMO_TOKEN_STORAGE_KEY = "sentinel_demo_token";
+
+export function getDemoToken(): string {
+  return (
+    sessionStorage.getItem(DEMO_TOKEN_STORAGE_KEY) ||
+    (import.meta.env.VITE_DEMO_TOKEN as string | undefined) ||
+    ""
+  );
+}
+
+export function setDemoToken(tok: string): void {
+  if (tok.trim()) {
+    sessionStorage.setItem(DEMO_TOKEN_STORAGE_KEY, tok.trim());
+  } else {
+    sessionStorage.removeItem(DEMO_TOKEN_STORAGE_KEY);
+  }
+}
+
+http.interceptors.request.use((cfg) => {
+  const tok = getDemoToken();
+  if (tok) {
+    cfg.headers["X-Demo-Token"] = tok;
+  }
+  return cfg;
+});
+
 export const api = {
+  getConfig: async (): Promise<{
+    storeUrl: string;
+    demoAuthRequired: boolean;
+    killSwitch: boolean;
+    replayMode: boolean;
+    region: string;
+  }> => {
+    const { data } = await http.get("/config");
+    return data;
+  },
   getDashboard: async (): Promise<DashboardSnapshot> => {
     const { data } = await http.get<DashboardSnapshot>("/dashboard");
     return data;
@@ -34,6 +70,18 @@ export const api = {
     const { data } = await http.post<{ ok: boolean }>("/demo/stuck");
     return data;
   },
+  demoBadDeploy: async (): Promise<{ ok: boolean }> => {
+    const { data } = await http.post<{ ok: boolean }>("/demo/bad-deploy");
+    return data;
+  },
+  demoRollback: async (): Promise<{ ok: boolean }> => {
+    const { data } = await http.post<{ ok: boolean }>("/demo/rollback");
+    return data;
+  },
+  demoLogInjection: async (): Promise<{ ok: boolean }> => {
+    const { data } = await http.post<{ ok: boolean }>("/demo/log-injection");
+    return data;
+  },
   demoKill: async (): Promise<{ ok: boolean }> => {
     const { data } = await http.post<{ ok: boolean }>("/demo/kill");
     return data;
@@ -51,9 +99,13 @@ export const api = {
     const { data } = await http.post("/demo/safety-test");
     return data;
   },
-  getReportUrl: (incidentId: string): string => `/api/incidents/${incidentId}/report`,
-  demoReset: async (): Promise<{ ok: boolean }> => {
-    const { data } = await http.post<{ ok: boolean }>("/demo/reset");
+  toggleKillSwitch: async (enabled: boolean): Promise<{ ok: boolean; killSwitch: boolean }> => {
+    const { data } = await http.post("/admin/kill-switch", { enabled });
+    return data;
+  },
+  getReportUrl: (incidentId: string): string => `/api/incidents/${incidentId}/postmortem`,
+  getEvalReport: async (): Promise<Record<string, unknown>> => {
+    const { data } = await http.get("/eval/report");
     return data;
   },
   remediateIncident: async (
@@ -72,15 +124,17 @@ export const api = {
     return data;
   },
   chat: async (
-    message: string
+    message: string,
+    confirm = false
   ): Promise<{
     agent: string;
     mode: "llm" | "local-ops";
     reply: string;
     incidentId?: string | null;
+    needsApproval?: boolean;
     suggestedAction?: string | null;
   }> => {
-    const { data } = await http.post("/chat", { message });
+    const { data } = await http.post("/chat", { message, confirm });
     return data;
   },
   saveApiKey: async (payload: {

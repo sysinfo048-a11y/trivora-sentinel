@@ -53,18 +53,34 @@ interface OrderRecord {
 const NAV_LINKS = ["Trending", "Accessories", "Men", "Craft & Quality", "Women"];
 
 const StudioArtwork: React.FC<{ product: Product }> = ({ product }) => {
-  // Use our real studio-generated photos where matched, and crisp editorial fashion vector illustrations for studio accessories/garments
+  const [imgFailed, setImgFailed] = useState(false);
+
   if (
-    product.id === "nuve-unstructured-blazer" ||
-    product.id === "nuve-camel-fedora" ||
-    product.id === "nuve-suede-overalls"
+    !imgFailed &&
+    (product.id === "nuve-unstructured-blazer" ||
+      product.id === "nuve-camel-fedora" ||
+      product.id === "nuve-suede-overalls")
   ) {
     return (
       <img
         src={product.image}
         alt={product.title}
+        onError={() => setImgFailed(true)}
         className="w-full h-full object-cover object-top"
       />
+    );
+  }
+
+  if (imgFailed) {
+    return (
+      <div className="w-full h-full bg-gradient-to-br from-[#F7F2EC] to-[#E8DDD0] flex flex-col items-center justify-center p-4 text-center">
+        <span className="font-display text-[36px] text-[#3B2314]">
+          {product.title.slice(0, 1).toUpperCase()}
+        </span>
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7A6C62] mt-1">
+          {product.brand}
+        </span>
+      </div>
     );
   }
 

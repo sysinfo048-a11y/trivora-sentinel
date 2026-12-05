@@ -1,59 +1,144 @@
-"""Incident lifecycle: approve -> execute -> verify -> close.
-
-Shared by the REST API and the collector's autonomous path so both go through
-the exact same code. The action log is written before and after every step.
-"""
+"""Incident lifecycle: ranked candidates, approve -> execute -> verify -> fallback -> close."""
 import asyncio
 import time
 
 import db
 import executor
 import verifier
+from config import settings
+from runtime import runtime
 
 _tasks: set[asyncio.Task] = set()
 
 
-async def run_incident(iid: str) -> None:
+def _candidates_for(inc: dict, action_override: str | None = None) -> list[dict]:
+    rec = inc.get("recommendation") or {}
+    cands = list(rec.get("candidates") or [])
+    if not cands:
+        act = rec.get("action") or "reset_state"
+        cands = [
+            {
+                "rank": 1,
+                "action": "reset_state" if act == "restart_service" else act,
+                "target": settings.service_id,
+                "risk": rec.get("risk", "low"),
+                "reason": rec.get("reason", "Clear runtime state and restore baseline"),
+            }
+        ]
+    if action_override:
+        mapped = "reset_state" if action_override == "restart-service" else action_override
+        ordered = [c for c in cands if c.get("action") == mapped]
+        if not ordered:
+            ordered = [{"rank": 1, "action": mapped, "target": settings.service_id, "risk": "medium", "reason": "Operator selected action"}]
+        return ordered + [c for c in cands if c.get("action") != mapped]
+    return cands
+
+
+async def run_incident(iid: str, action_override: str | None = None, actor: str = "sentinel", ip: str = "") -> None:
     inc = db.get_incident(iid)
     if not inc:
         return
-    before = db.latest_sample()
-    rec = inc.get("recommendation") or {}
-    result = await executor.execute(rec.get("action", "restart_service"))
-    db.append_action(
-        iid,
-        {"ts": time.time(), "step": "execute", "ok": result["ok"], "detail": "; ".join(str(x) for x in result["log"])},
-    )
-    if not result["ok"]:
-        db.update_incident(iid, status="failed")
-        return
-    db.update_incident(iid, status="recovering")
-    before_view = (
-        {
-            "mem_pct": before.get("mem_pct"),
-            "latency_ms": before.get("latency_ms"),
-            "cpu_pct": before.get("cpu_pct"),
-        }
-        if before
-        else None
-    )
-    v = await verifier.verify(before_view)
-    db.append_action(
-        iid,
-        {"ts": time.time(), "step": "verify", "detail": "recovered" if v["recovered"] else "recovery not confirmed"},
-    )
-    db.update_incident(iid, status="recovered" if v["recovered"] else "failed", verification=v)
+    before = db.latest_sample() or {}
+    candidates = _candidates_for(inc, action_override=action_override)
+    attempts: list[dict] = list((inc.get("verification") or {}).get("attempts_log") or [])
+    before_view = {
+        "mem_pct": before.get("mem_pct"),
+        "latency_ms": before.get("latency_ms"),
+        "cpu_pct": before.get("cpu_pct"),
+    }
+
+    max_attempts = min(2, len(candidates))
+    for idx in range(max_attempts):
+        cand = candidates[idx]
+        act_name = cand.get("action", "reset_state")
+        risk = cand.get("risk", "low")
+
+        # Policy gate: medium/high risk requires explicit approval unless autonomous mode (and not override)
+        if idx > 0 and risk in ("medium", "high") and runtime.require_approval and not action_override:
+            db.update_incident(
+                iid,
+                status="diagnosed",
+                verification={
+                    "recovered": False,
+                    "duration_s": 0.0,
+                    "before": before_view,
+                    "after": None,
+                    "checks": attempts[-1].get("checks", []) if attempts else [],
+                    "attempts": len(attempts),
+                    "attempts_log": attempts,
+                },
+            )
+            db.append_action(
+                iid,
+                {
+                    "ts": time.time(),
+                    "step": "awaiting_approval",
+                    "ok": False,
+                    "detail": f"Attempt {idx} failed verification; candidate {idx + 1} ({act_name}, {risk} risk) requires approval.",
+                },
+            )
+            return
+
+        db.update_incident(iid, status="executing")
+        res = await executor.execute(act_name, target=cand.get("target", settings.service_id), actor=actor, ip=ip)
+        db.append_action(
+            iid,
+            {
+                "ts": time.time(),
+                "step": "execute",
+                "action": act_name,
+                "attempt": idx + 1,
+                "ok": res["ok"],
+                "detail": "; ".join(str(x) for x in res["log"]),
+            },
+        )
+        if not res["ok"]:
+            attempts.append({"attempt": idx + 1, "action": act_name, "executed": False, "passed": False, "detail": res["log"]})
+            if res.get("blocked"):
+                db.update_incident(iid, status="failed")
+                return
+            continue
+
+        db.update_incident(iid, status="recovering")
+        v = await verifier.verify(before_view, attempts=len(attempts) + 1)
+        attempts.append({
+            "attempt": idx + 1,
+            "action": act_name,
+            "executed": True,
+            "passed": v["recovered"],
+            "checks": v.get("checks", []),
+            "after": v.get("after"),
+        })
+        v["attempts_log"] = attempts
+        v["final_action"] = act_name
+        db.append_action(
+            iid,
+            {
+                "ts": time.time(),
+                "step": "verify",
+                "action": act_name,
+                "attempt": idx + 1,
+                "ok": v["recovered"],
+                "detail": f"attempt {idx + 1} ({act_name}): " + ("passed 3x SLO checks" if v["recovered"] else "verification FAILED"),
+            },
+        )
+        if v["recovered"]:
+            db.update_incident(iid, status="recovered", verification=v)
+            return
+        db.update_incident(iid, verification=v)
+
+    db.update_incident(iid, status="failed")
 
 
-async def approve_incident(iid: str) -> dict:
+async def approve_incident(iid: str, action_override: str | None = None, actor: str = "operator", ip: str = "") -> dict:
     inc = db.get_incident(iid)
     if not inc:
         raise KeyError("incident not found")
-    if inc["status"] not in ("arming", "detected", "diagnosed"):
+    if inc["status"] not in ("arming", "detected", "diagnosed", "failed"):
         raise ValueError(f"cannot approve in status {inc['status']}")
     db.update_incident(iid, status="executing")
-    db.append_action(iid, {"ts": time.time(), "step": "approve", "detail": "human approval received"})
-    task = asyncio.create_task(run_incident(iid))
+    db.append_action(iid, {"ts": time.time(), "step": "approve", "detail": f"approved by {actor} ({action_override or 'plan'})"})
+    task = asyncio.create_task(run_incident(iid, action_override=action_override, actor=actor, ip=ip))
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
     return db.get_incident(iid)  # type: ignore[return-value]

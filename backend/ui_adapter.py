@@ -17,6 +17,7 @@ from models import (
     AuditRecord,
     DashboardSnapshot,
     EvalScoreboard,
+    EvidenceItem,
     Incident,
     KnowledgeEntry,
     KpiMetrics,
@@ -27,6 +28,7 @@ from models import (
     ResponseSeriesPoint,
     ServiceNode,
     SystemSettings,
+    VerificationCheck,
     VerificationResult,
 )
 from runtime import runtime
@@ -36,6 +38,7 @@ REGIONS = {
     "US": ("North America", "🇺🇸"),
     "EU": ("Europe", "🇪🇺"),
     "JP": ("Tokyo", "🇯🇵"),
+    "IN": ("Coimbatore, India", "🇮🇳"),
 }
 
 STATUS_MAP = {
@@ -54,6 +57,7 @@ TITLE = {
     "memory_exhaustion": "Website running out of memory — Nuvé. Store",
     "latency_degradation": "Website loading very slowly — Nuvé. Store",
     "service_outage": "Website is Down (Offline) — Nuvé. Store",
+    "bad_deploy": "Bad Release Slowdown (v1.1-slow) — Nuvé. Store",
 }
 
 SEVERITY = {"critical": "Critical", "warning": "Warning", "info": "Info"}
@@ -248,35 +252,58 @@ def _pipeline(inc: dict, status: str, rec: dict, verification: dict | None) -> l
 def _action(inc: dict, status: str, rec: dict, actions: list[dict]) -> list[RemediationAction]:
     if not rec:
         return []
-    executed = next((a for a in actions if a.get("step") == "execute"), None)
+    cands = list(rec.get("candidates") or [])
+    if not cands:
+        cands = [
+            {
+                "rank": 1,
+                "action": "reset_state" if rec.get("action") == "restart_service" else (rec.get("action") or "reset_state"),
+                "risk": rec.get("risk", "low"),
+                "reason": rec.get("reason") or "Clear runtime state and restore website speed.",
+            }
+        ]
+    attempts_log = (inc.get("verification") or {}).get("attempts_log") or []
+    executed_map = {a.get("action"): a for a in actions if a.get("step") == "execute"}
     approved = next((a for a in actions if a.get("step") in ("approve", "auto_approve")), None)
-    if settings.action_mode == "render" and settings.render_service_id:
-        command = f"POST https://api.render.com/v1/services/{settings.render_service_id}/restart"
-    else:
-        command = f"POST {settings.victim_url}/admin/reset"
-    return [
-        RemediationAction(
-            id="restart-service",
-            title="Restart Nuvé. Website Server",
-            description=str(rec.get("reason") or "Clear stuck memory and bring the Nuvé. store back online."),
-            command=command,
-            riskLevel=rec.get("risk", "low"),  # type: ignore[arg-type]
-            requiresApproval=True,
-            estimatedMttrSec=20,
-            status=(
-                "failed"
-                if status == "failed"
-                else "executed"
-                if status in ("recovering", "recovered")
-                else "approved"
-                if status == "executing"
-                else "recommended"
-            ),
-            executedAt=_ts(executed.get("ts")) if executed else None,
-            executedBy="operator" if approved else ("sentinel-autonomous" if executed else None),
-            outcome=(executed.get("detail") or "")[:300] if executed else None,
+    out: list[RemediationAction] = []
+    for c in cands:
+        act_id = str(c.get("action", "reset_state"))
+        title_map = {
+            "reset_state": "Restart Nuvé. Runtime State",
+            "restart_process": "Restart Nuvé. Server Process",
+            "rollback_deploy": "Rollback Bad Release (v1.1 → v1.0)",
+        }
+        cmd_label = {
+            "reset_state": "sentinel-exec reset-state --target nuve-store-01",
+            "restart_process": "sentinel-exec restart-process --target nuve-store-01",
+            "rollback_deploy": "sentinel-exec rollback-deploy --target nuve-store-01 --version 1.0",
+        }
+        att = next((x for x in attempts_log if x.get("action") == act_id), None)
+        ex = executed_map.get(act_id)
+        if att:
+            act_status = "executed" if att.get("passed") else "failed"
+        elif ex:
+            act_status = "executed" if ex.get("ok") else "failed"
+        elif status == "executing":
+            act_status = "approved"
+        else:
+            act_status = "recommended"
+        out.append(
+            RemediationAction(
+                id=act_id,
+                title=title_map.get(act_id, act_id),
+                description=str(c.get("reason") or "Restore normal storefront speed."),
+                command=cmd_label.get(act_id, act_id),
+                riskLevel=c.get("risk", "low"),  # type: ignore[arg-type]
+                requiresApproval=c.get("risk", "low") in ("medium", "high") or runtime.require_approval,
+                estimatedMttrSec=15 if act_id != "rollback_deploy" else 12,
+                status=act_status,  # type: ignore[arg-type]
+                executedAt=_ts(ex.get("ts")) if ex else None,
+                executedBy="operator" if approved else ("sentinel-autonomous" if ex else None),
+                outcome=(ex.get("detail") or "")[:300] if ex else None,
+            )
         )
-    ]
+    return out
 
 
 def _verification(inc: dict) -> VerificationResult | None:
@@ -309,6 +336,8 @@ def _verification(inc: dict) -> VerificationResult | None:
         postActionMemory=post_mem,
         summary=summary,
         fallbackSuggested=(inc.get("recommendation") or {}).get("alternative") if not recovered else None,
+        checks=[VerificationCheck(**c) for c in (v.get("checks") or []) if isinstance(c, dict) and "name" in c],
+        attempts=int(v.get("attempts") or 1),
     )
 
 
@@ -319,42 +348,63 @@ def _incident(inc: dict) -> Incident:
     verification = _verification(inc)
     source = rec.get("source")
     if source == "llm":
-        model = settings.openai_model or "LLM"
+        model = runtime.model or "LLM"
+    elif source == "replay":
+        model = "REPLAY (cached trace)"
     elif source == "rule_fallback":
         model = "Deterministic rule fallback"
     else:
         model = "pending"
     ev = inc.get("evidence") or {}
     if status == "arming":
-        root = "Fault injected on the victim. Waiting for the memory trend to cross the detection threshold."
+        root = "Fault injected on the store. Waiting for probe checks to cross threshold."
     else:
-        root = inc.get("root_cause") or "The RCA agent is correlating the metric window with the victim log stream."
+        root = inc.get("root_cause") or "Correlating live store probes with server logs."
     mttr = None
     if status == "recovered":
-        mttr = max(0, int(inc["updated_at"] - inc["created_at"]))
+        det_ts = inc.get("detected_at") or inc["created_at"]
+        res_ts = inc.get("resolved_at") or inc["updated_at"]
+        mttr = max(1, int(res_ts - det_ts))
+    ev_rows = [
+        EvidenceItem(
+            id=r["id"],
+            kind=r["kind"],
+            source=r["source"],
+            query=r["query"],
+            observed=r["result"],
+            created_at=r["created_at"],
+        )
+        for r in db.list_evidence(inc["id"])
+    ]
     return Incident(
         id=inc["id"],
-        title=TITLE.get(inc["type"], "Service anomaly — ShopEasy storefront"),
+        title=TITLE.get(inc["type"], "Service anomaly — Nuvé. Store"),
         scenario=inc["type"],
         severity=SEVERITY.get(inc.get("severity", "warning"), "Warning"),  # type: ignore[arg-type]
         serviceId=settings.service_id,
         region=settings.service_region,
         status=STATUS_MAP.get(status, "Analyzing"),  # type: ignore[arg-type]
-        detectedAt=_ts(inc["created_at"]),
-        resolvedAt=_ts(inc["updated_at"]) if status == "recovered" else None,
-        detectionMethod="Rule threshold + 4-sample rising trend",
+        detectedAt=_ts(inc.get("detected_at") or inc["created_at"]),
+        resolvedAt=_ts(inc.get("resolved_at") or inc["updated_at"]) if status == "recovered" else None,
+        detectionMethod="Sentinel active probe + EWMA / Z-score",
         anomalyScore=round(min(1.0, _f(ev.get("mem_now_pct")) / 100.0), 2),
         zScore=_zscore(db.recent_samples(12)),
         rootCauseSummary=root,
         aiModelUsed=model,
         evidenceLogs=_evidence(inc),
-        affectedDependencies=["render-runtime"],
+        affectedDependencies=["sqlite", "cloudflare-tunnel"],
         agentPipeline=_pipeline(inc, status, rec, inc.get("verification")),
         recommendedActions=_action(inc, status, rec, actions),
         verification=verification,
         mttrSeconds=mttr,
         doubleCheckNote=rec.get("double_check"),
         safetyShield=rec.get("safety"),
+        evidenceItems=ev_rows,
+        tokensIn=int(inc.get("tokens_in") or 0),
+        tokensOut=int(inc.get("tokens_out") or 0),
+        costUsd=float(inc.get("cost_usd") or 0.0),
+        finalAction=(inc.get("verification") or {}).get("final_action"),
+        replayMode=(source == "replay"),
     )
 
 
@@ -390,7 +440,11 @@ def _kpis() -> KpiMetrics:
     prev = samples[-16] if len(samples) >= 16 else (samples[0] if samples else {})
     recovered = [i for i in db.list_incidents(200) if i["status"] == "recovered"]
     mttr = (
-        sum(i["updated_at"] - i["created_at"] for i in recovered) / len(recovered)
+        sum(
+            max(1.0, (i.get("resolved_at") or i["updated_at"]) - (i.get("detected_at") or i["created_at"]))
+            for i in recovered
+        )
+        / len(recovered)
         if recovered
         else 0
     )
@@ -441,7 +495,7 @@ def _server() -> ServiceNode:
         responseMs=_i(latest.get("latency_ms")),
         replicas=1,
         version=settings.service_version,
-        dependencies=["render-runtime"],
+        dependencies=["sqlite", "cloudflare-tunnel"],
         anomalyScore=round(min(1.0, mem / 100.0), 2) if active else 0.0,
         lastChecked=_clock(latest.get("ts")) if latest else "no sample yet",
     )
@@ -529,6 +583,20 @@ def _audit() -> list[AuditRecord]:
         "reject": "operator",
     }
     out: list[AuditRecord] = []
+    for ev in db.list_audit_events(60):
+        out.append(
+            AuditRecord(
+                id=ev["id"],
+                timestamp=_clock(ev["ts"]),
+                actor=ev["actor"],
+                action=f"{ev['action']} ({ev['decision']})",
+                targetService=ev["target"],
+                incidentId=None,
+                riskLevel="medium",
+                status=ev["decision"],
+                details=ev.get("reason") or "",
+            )
+        )
     for inc in db.list_incidents(100):
         for idx, entry in enumerate(inc.get("action_log") or []):
             step = entry.get("step", "event")
@@ -545,7 +613,7 @@ def _audit() -> list[AuditRecord]:
                     details=str(entry.get("detail") or ""),
                 )
             )
-    return out
+    return out[:100]
 
 
 def _settings() -> SystemSettings:
@@ -566,7 +634,13 @@ def _scoreboard() -> EvalScoreboard:
     completed = len(fixed) + len(failed)
     rate = round((len(fixed) / completed) * 100.0, 1) if completed else 100.0
     avg_fix = (
-        int(sum(max(1, i["updated_at"] - i["created_at"]) for i in fixed) / len(fixed))
+        int(
+            sum(
+                max(1.0, (i.get("resolved_at") or i["updated_at"]) - (i.get("detected_at") or i["created_at"]))
+                for i in fixed
+            )
+            / len(fixed)
+        )
         if fixed
         else 11
     )

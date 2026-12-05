@@ -8,13 +8,15 @@ SENSITIVITY_THRESHOLD = {"strict": 70.0, "standard": 75.0, "relaxed": 85.0}
 
 class Runtime:
     def __init__(self) -> None:
-        self.auto_approve: bool = False          # autonomous mode
-        self.require_approval: bool = True       # human gate for high-risk actions
+        self.auto_approve: bool = False
+        self.require_approval: bool = True
         self.sensitivity: str = "standard"
         self.mem_warn_pct: float = float(settings.mem_warn_pct)
         self.api_key: str = settings.openai_api_key
         self.base_url: str = settings.openai_base_url
         self.model: str = settings.openai_model
+        self.kill_switch: bool = settings.kill_switch_default
+        self.replay_mode: bool = settings.replay_mode
 
     def set_sensitivity(self, value: str) -> None:
         if value not in SENSITIVITY_THRESHOLD:
@@ -24,8 +26,8 @@ class Runtime:
 
     @property
     def autonomous(self) -> bool:
-        """Auto-execute only when autonomous mode is on AND the human gate is off."""
-        return self.auto_approve and not self.require_approval
+        """Auto-execute only when autonomous mode is on, human gate is off, and kill switch is off."""
+        return self.auto_approve and not self.require_approval and not self.kill_switch
 
 
 runtime = Runtime()

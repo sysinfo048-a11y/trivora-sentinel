@@ -1,8 +1,4 @@
-"""SQLite storage. Thin, explicit, no ORM magic.
-
-The dashboard reads the same tables the detector writes, so every number on
-screen is a stored measurement — never a rendered fiction.
-"""
+"""SQLite storage. Thin, explicit, no ORM magic."""
 import json
 import sqlite3
 import time
@@ -29,7 +25,8 @@ def init() -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 ts REAL NOT NULL,
                 mem_pct REAL, mem_mb REAL, cpu_pct REAL, latency_ms REAL,
-                requests INTEGER, errors INTEGER, leak_active INTEGER
+                requests INTEGER, errors INTEGER, leak_active INTEGER,
+                disk_pct REAL, net_mbps REAL, uptime_s REAL
             );
             CREATE TABLE IF NOT EXISTS incidents(
                 id TEXT PRIMARY KEY,
@@ -39,21 +36,60 @@ def init() -> None:
                 status TEXT NOT NULL,
                 created_at REAL NOT NULL,
                 updated_at REAL NOT NULL,
+                detected_at REAL,
+                resolved_at REAL,
                 evidence TEXT,
                 root_cause TEXT,
                 confidence REAL,
                 recommendation TEXT,
                 action_log TEXT NOT NULL DEFAULT '[]',
-                verification TEXT
+                verification TEXT,
+                tokens_in INTEGER DEFAULT 0,
+                tokens_out INTEGER DEFAULT 0,
+                cost_usd REAL DEFAULT 0.0,
+                correlation_key TEXT
+            );
+            CREATE TABLE IF NOT EXISTS evidence(
+                id TEXT PRIMARY KEY,
+                incident_id TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                source TEXT NOT NULL,
+                query TEXT NOT NULL,
+                result TEXT NOT NULL,
+                created_at REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS audit_events(
+                id TEXT PRIMARY KEY,
+                ts REAL NOT NULL,
+                actor TEXT NOT NULL,
+                ip TEXT,
+                action TEXT NOT NULL,
+                target TEXT NOT NULL,
+                params TEXT,
+                decision TEXT NOT NULL,
+                reason TEXT,
+                before_state TEXT,
+                after_state TEXT
             );
             CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
             """
         )
-        # forward migration for the dashboard-only telemetry fields
-        have = {row[1] for row in c.execute("PRAGMA table_info(samples)").fetchall()}
+        have_samples = {row[1] for row in c.execute("PRAGMA table_info(samples)").fetchall()}
         for col, decl in (("disk_pct", "REAL"), ("net_mbps", "REAL"), ("uptime_s", "REAL")):
-            if col not in have:
+            if col not in have_samples:
                 c.execute(f"ALTER TABLE samples ADD COLUMN {col} {decl}")
+
+        have_inc = {row[1] for row in c.execute("PRAGMA table_info(incidents)").fetchall()}
+        for col, decl in (
+            ("detected_at", "REAL"),
+            ("resolved_at", "REAL"),
+            ("tokens_in", "INTEGER DEFAULT 0"),
+            ("tokens_out", "INTEGER DEFAULT 0"),
+            ("cost_usd", "REAL DEFAULT 0.0"),
+            ("correlation_key", "TEXT"),
+        ):
+            if col not in have_inc:
+                c.execute(f"ALTER TABLE incidents ADD COLUMN {col} {decl}")
 
 
 def add_sample(m: dict[str, Any]) -> None:
@@ -83,10 +119,11 @@ def recent_samples(limit: int = 30) -> list[dict]:
     return [dict(r) for r in reversed(rows)]
 
 
-def samples_before(ts: float, limit: int = 20) -> list[dict]:
+def samples_since(cutoff_ts: float, limit: int = 1000) -> list[dict]:
     with _conn() as c:
         rows = c.execute(
-            "SELECT * FROM samples WHERE ts <= ? ORDER BY id DESC LIMIT ?", (ts, limit)
+            "SELECT * FROM samples WHERE ts >= ? ORDER BY id DESC LIMIT ?",
+            (cutoff_ts, limit),
         ).fetchall()
     return [dict(r) for r in reversed(rows)]
 
@@ -104,14 +141,33 @@ def active_incident() -> dict | None:
     return _row_to_incident(row) if row else None
 
 
-def create_incident(service: str, anomaly: dict) -> dict:
+def active_incidents() -> list[dict]:
+    q = f"SELECT * FROM incidents WHERE status IN ({','.join('?' * len(ACTIVE_STATUSES))}) ORDER BY created_at DESC"
+    with _conn() as c:
+        rows = c.execute(q, ACTIVE_STATUSES).fetchall()
+    return [_row_to_incident(r) for r in rows]
+
+
+def create_incident(service: str, anomaly: dict, status: str = "detected", correlation_key: str | None = None) -> dict:
     iid = uuid.uuid4().hex[:12]
     now = time.time()
+    detected_at = now if status == "detected" else None
     with _conn() as c:
         c.execute(
-            "INSERT INTO incidents(id, service, type, severity, status, created_at, updated_at, evidence) "
-            "VALUES (?,?,?,?,?,?,?,?)",
-            (iid, service, anomaly["type"], anomaly["severity"], "detected", now, now, json.dumps(anomaly["evidence"])),
+            "INSERT INTO incidents(id, service, type, severity, status, created_at, updated_at, detected_at, evidence, correlation_key) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (
+                iid,
+                service,
+                anomaly["type"],
+                anomaly["severity"],
+                status,
+                now,
+                now,
+                detected_at,
+                json.dumps(anomaly["evidence"]),
+                correlation_key,
+            ),
         )
     return get_incident(iid)  # type: ignore[return-value]
 
@@ -129,15 +185,36 @@ def list_incidents(limit: int = 50) -> list[dict]:
 
 
 def update_incident(iid: str, **fields: Any) -> None:
-    allowed = {"status", "evidence", "root_cause", "confidence", "recommendation", "verification", "severity"}
+    allowed = {
+        "status",
+        "evidence",
+        "root_cause",
+        "confidence",
+        "recommendation",
+        "verification",
+        "severity",
+        "detected_at",
+        "resolved_at",
+        "tokens_in",
+        "tokens_out",
+        "cost_usd",
+        "correlation_key",
+    }
     sets, vals = [], []
+    now = time.time()
     for k, v in fields.items():
         if k not in allowed:
             continue
         sets.append(f"{k}=?")
         vals.append(json.dumps(v) if isinstance(v, (dict, list)) else v)
+    if fields.get("status") == "detected" and "detected_at" not in fields:
+        sets.append("detected_at=COALESCE(detected_at, ?)")
+        vals.append(now)
+    if fields.get("status") == "recovered" and "resolved_at" not in fields:
+        sets.append("resolved_at=?")
+        vals.append(now)
     sets.append("updated_at=?")
-    vals.append(time.time())
+    vals.append(now)
     vals.append(iid)
     with _conn() as c:
         c.execute(f"UPDATE incidents SET {', '.join(sets)} WHERE id=?", vals)
@@ -153,6 +230,68 @@ def append_action(iid: str, entry: dict) -> None:
         c.execute("UPDATE incidents SET action_log=?, updated_at=? WHERE id=?", (json.dumps(log), time.time(), iid))
 
 
+def add_evidence(incident_id: str, kind: str, source: str, query: str, result: Any) -> str:
+    with _conn() as c:
+        row = c.execute("SELECT COUNT(*) AS cnt FROM evidence").fetchone()
+        idx = int(row["cnt"] or 0) + 1
+        ev_id = f"ev-{idx:04d}"
+        res_str = result if isinstance(result, str) else json.dumps(result, default=str)
+        c.execute(
+            "INSERT INTO evidence(id, incident_id, kind, source, query, result, created_at) VALUES (?,?,?,?,?,?,?)",
+            (ev_id, incident_id, kind, source, query, res_str[:4000], time.time()),
+        )
+    return ev_id
+
+
+def list_evidence(incident_id: str) -> list[dict]:
+    with _conn() as c:
+        rows = c.execute("SELECT * FROM evidence WHERE incident_id=? ORDER BY id ASC", (incident_id,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_evidence(ev_id: str) -> dict | None:
+    with _conn() as c:
+        row = c.execute("SELECT * FROM evidence WHERE id=?", (ev_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def add_audit_event(
+    actor: str,
+    action: str,
+    target: str,
+    decision: str,
+    reason: str = "",
+    ip: str = "",
+    params: Any = None,
+    before_state: Any = None,
+    after_state: Any = None,
+) -> None:
+    with _conn() as c:
+        c.execute(
+            "INSERT INTO audit_events(id, ts, actor, ip, action, target, params, decision, reason, before_state, after_state) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                uuid.uuid4().hex[:12],
+                time.time(),
+                actor,
+                ip,
+                action,
+                target,
+                json.dumps(params, default=str) if params is not None else None,
+                decision,
+                reason,
+                json.dumps(before_state, default=str) if before_state is not None else None,
+                json.dumps(after_state, default=str) if after_state is not None else None,
+            ),
+        )
+
+
+def list_audit_events(limit: int = 100) -> list[dict]:
+    with _conn() as c:
+        rows = c.execute("SELECT * FROM audit_events ORDER BY ts DESC LIMIT ?", (limit,)).fetchall()
+    return [dict(r) for r in rows]
+
+
 def set_meta(k: str, v: str) -> None:
     with _conn() as c:
         c.execute("INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (k, v))
@@ -162,11 +301,6 @@ def get_meta(k: str, default: str = "") -> str:
     with _conn() as c:
         row = c.execute("SELECT v FROM meta WHERE k=?", (k,)).fetchone()
     return row["v"] if row else default
-
-
-def bump(k: str, n: int = 1) -> None:
-    current = int(float(get_meta(k, "0") or 0))
-    set_meta(k, str(current + n))
 
 
 def _row_to_incident(row: sqlite3.Row) -> dict:

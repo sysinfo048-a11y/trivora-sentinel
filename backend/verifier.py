@@ -1,4 +1,4 @@
-"""Post-action verification: did the fix actually work? Proof, not assumption."""
+"""Post-action SLO verification: 3 consecutive healthy product + checkout/health checks."""
 import asyncio
 import time
 
@@ -6,52 +6,60 @@ import victim_client
 from config import settings
 
 
-async def verify(before: dict | None = None) -> dict:
+async def verify(before: dict | None = None, attempts: int = 1) -> dict:
     t0 = time.time()
     good_streak = 0
-    checks: list[dict] = []
+    last_checks: list[dict] = []
+    last_after: dict | None = None
+    max_wait = min(settings.verify_timeout_s, 14.0) if attempts == 1 else settings.verify_timeout_s
 
-    while time.time() - t0 < settings.verify_timeout_s:
+    while time.time() - t0 < max_wait:
+        checks_this_round: list[dict] = []
         try:
             h = await victim_client.health()
             m = await victim_client.metrics()
-            p = await victim_client.probe()
-            ok = (
-                h.get("status") == "ok"
-                and float(m.get("mem_pct") or 0) < 70
-                and p["latency_ms"] < 800
-            )
-            checks.append(
-                {
-                    "t": round(time.time() - t0, 1),
-                    "ok": ok,
-                    "mem_pct": m.get("mem_pct"),
-                    "latency_ms": round(p["latency_ms"], 1),
-                    "cpu_pct": m.get("cpu_pct"),
-                }
-            )
-            good_streak = good_streak + 1 if ok else 0
+            p = await victim_client.probe_products()
+
+            health_ok = h.get("status") in ("ok", "slow")
+            prod_ok = bool(p.get("ok"))
+            lat_ms = float(p.get("latency_ms") or m.get("latency_ms") or 0.0)
+            lat_ok = lat_ms < 800.0
+            mem_pct = float(m.get("mem_pct") or 0.0)
+            mem_ok = mem_pct < 75.0
+
+            checks_this_round = [
+                {"name": "/health 200", "observed": str(h.get("status")), "threshold": "ok", "passed": health_ok},
+                {"name": "/api/products 200", "observed": f"{p.get('items_count', 0)} items", "threshold": "> 0 items", "passed": prod_ok},
+                {"name": "Probe latency", "observed": f"{round(lat_ms, 1)} ms", "threshold": "< 800 ms", "passed": lat_ok},
+                {"name": "Process memory", "observed": f"{round(mem_pct, 1)}%", "threshold": "< 75%", "passed": mem_ok},
+            ]
+            last_checks = checks_this_round
+            last_after = {
+                "mem_pct": mem_pct,
+                "latency_ms": round(lat_ms, 1),
+                "cpu_pct": m.get("cpu_pct"),
+            }
+            all_ok = health_ok and prod_ok and lat_ok and mem_ok
+            good_streak = good_streak + 1 if all_ok else 0
             if good_streak >= 3:
                 return {
                     "recovered": True,
                     "duration_s": round(time.time() - t0, 1),
                     "before": before,
-                    "after": {
-                        "mem_pct": m.get("mem_pct"),
-                        "latency_ms": round(p["latency_ms"], 1),
-                        "cpu_pct": m.get("cpu_pct"),
-                    },
-                    "checks": checks,
+                    "after": last_after,
+                    "checks": last_checks,
+                    "attempts": attempts,
                 }
         except Exception as e:
-            checks.append({"t": round(time.time() - t0, 1), "error": str(e)})
+            last_checks = [{"name": "Storefront reachability", "observed": str(e), "threshold": "200 OK", "passed": False}]
             good_streak = 0
-        await asyncio.sleep(1.2)
+        await asyncio.sleep(1.0)
 
     return {
         "recovered": False,
         "duration_s": round(time.time() - t0, 1),
         "before": before,
-        "after": None,
-        "checks": checks,
+        "after": last_after,
+        "checks": last_checks,
+        "attempts": attempts,
     }

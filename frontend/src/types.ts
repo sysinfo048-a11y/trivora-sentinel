@@ -6,7 +6,7 @@ export interface ServiceNode {
   id: string;
   name: string;
   region: string;
-  regionCode: "SG" | "US" | "EU" | "JP";
+  regionCode: "SG" | "US" | "EU" | "JP" | "IN";
   flag: string;
   role: string;
   status: NodeStatus;
@@ -109,8 +109,15 @@ export interface Incident {
   recommendedActions: RemediationAction[];
   verification?: VerificationResult | null;
   mttrSeconds?: number | null;
+  approvalWaitSeconds?: number | null;
   doubleCheckNote?: string | null;
   safetyShield?: { redactedCount?: number; blockedCount?: number } | null;
+  evidenceItems?: { id: string; kind: string; source: string; query: string; observed: string; created_at: number }[];
+  tokensIn?: number;
+  tokensOut?: number;
+  costUsd?: number;
+  finalAction?: string | null;
+  replayMode?: boolean;
 }
 
 export interface KnowledgeEntry {

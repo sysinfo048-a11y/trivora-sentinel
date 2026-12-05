@@ -26,11 +26,20 @@ Severity = Literal["Critical", "Warning", "Info"]
 RiskLevel = Literal["low", "medium", "high"]
 
 
+class EvidenceItem(BaseModel):
+    id: str
+    kind: str
+    source: str
+    query: str
+    observed: str
+    created_at: float = 0.0
+
+
 class ServiceNode(BaseModel):
     id: str
     name: str
     region: str
-    regionCode: Literal["SG", "US", "EU", "JP"]
+    regionCode: Literal["SG", "US", "EU", "JP", "IN"]
     flag: str
     role: str
     status: NodeStatus
@@ -91,6 +100,13 @@ class RemediationAction(BaseModel):
     outcome: Optional[str] = None
 
 
+class VerificationCheck(BaseModel):
+    name: str
+    observed: str
+    threshold: str
+    passed: bool
+
+
 class VerificationResult(BaseModel):
     verified: bool
     checkedAt: str
@@ -102,6 +118,8 @@ class VerificationResult(BaseModel):
     postActionMemory: int
     summary: str
     fallbackSuggested: Optional[str] = None
+    checks: list[VerificationCheck] = Field(default_factory=list)
+    attempts: int = 1
 
 
 class Incident(BaseModel):
@@ -125,8 +143,15 @@ class Incident(BaseModel):
     recommendedActions: list[RemediationAction] = Field(default_factory=list)
     verification: Optional[VerificationResult] = None
     mttrSeconds: Optional[int] = None
+    approvalWaitSeconds: Optional[int] = None
     doubleCheckNote: Optional[str] = None
     safetyShield: Optional[dict] = None
+    evidenceItems: list[EvidenceItem] = Field(default_factory=list)
+    tokensIn: int = 0
+    tokensOut: int = 0
+    costUsd: float = 0.0
+    finalAction: Optional[str] = None
+    replayMode: bool = False
 
 
 class KnowledgeEntry(BaseModel):
