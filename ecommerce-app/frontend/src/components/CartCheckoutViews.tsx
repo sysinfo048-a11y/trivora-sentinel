@@ -107,14 +107,14 @@ export const CartCheckoutView: React.FC<CartProps> = ({
 
   if (cart.length === 0) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-4">
+      <div className="bg-white rounded-lg border border-slate-200 p-12 text-center space-y-4">
         <Package className="w-10 h-10 text-violet-400 mx-auto" />
         <h2 className="text-xl font-bold text-slate-900">Your shopping cart is empty</h2>
         <p className="text-sm text-slate-500">Add curated products from the marketplace to continue to checkout.</p>
         <button
           type="button"
           onClick={onContinueShopping}
-          className="px-6 py-2.5 rounded-xl bg-[#6D28D9] text-white text-sm font-semibold cursor-pointer"
+          className="px-6 py-2.5 rounded-md bg-[#6D28D9] text-white text-sm font-semibold cursor-pointer"
         >
           Browse Marketplace
         </button>
@@ -126,7 +126,7 @@ export const CartCheckoutView: React.FC<CartProps> = ({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Cart Items */}
       <div className="lg:col-span-7 space-y-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+        <div className="bg-white rounded-lg border border-slate-200 p-5 space-y-4">
           <h2 className="text-lg font-bold text-slate-900">Shopping Cart ({cart.reduce((a, c) => a + c.qty, 0)} items)</h2>
           <div className="divide-y divide-slate-100">
             {cart.map((entry) => (
@@ -135,7 +135,7 @@ export const CartCheckoutView: React.FC<CartProps> = ({
                   <img
                     src={entry.product.image}
                     alt={entry.product.title}
-                    className="w-16 h-20 rounded-xl object-cover bg-slate-100 shrink-0"
+                    className="w-16 h-20 rounded-md object-cover bg-slate-100 shrink-0"
                   />
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-[#6D28D9]">{entry.product.brand}</div>
@@ -180,7 +180,7 @@ export const CartCheckoutView: React.FC<CartProps> = ({
 
       {/* Checkout Form & Summary */}
       <form onSubmit={handleSubmit} className="lg:col-span-5 space-y-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+        <div className="bg-white rounded-lg border border-slate-200 p-5 space-y-4">
           <h2 className="text-lg font-bold text-slate-900">Checkout &amp; Delivery</h2>
 
           {addresses.length > 0 && (
@@ -282,7 +282,7 @@ export const CartCheckoutView: React.FC<CartProps> = ({
             </div>
           )}
 
-          <div className="p-4 rounded-xl bg-[#F4F5F8] border border-slate-200 space-y-2 text-sm">
+          <div className="p-4 rounded-md bg-[#F4F5F8] border border-slate-200 space-y-2 text-sm">
             <div className="flex justify-between text-slate-600">
               <span>Subtotal</span>
               <span>${subtotal.toFixed(2)}</span>
@@ -306,9 +306,9 @@ export const CartCheckoutView: React.FC<CartProps> = ({
           <button
             type="submit"
             disabled={placing}
-            className="w-full py-3 rounded-xl bg-gradient-to-r from-[#6D28D9] to-[#4F46E5] hover:from-[#5B21B6] hover:to-[#4338CA] text-white text-sm font-bold shadow-md cursor-pointer disabled:opacity-50"
+            className="w-full py-3 rounded-md bg-[#5b21b6] hover:from-[#5B21B6] hover:to-[#4338CA] text-white text-sm font-bold shadow-md cursor-pointer disabled:opacity-50"
           >
-            {placing ? "Placing Order..." : `Place Order · $${total.toFixed(2)}`}
+            {placing ? "Placing Order..." : `Place Order Â· $${total.toFixed(2)}`}
           </button>
         </div>
       </form>
@@ -318,7 +318,7 @@ export const CartCheckoutView: React.FC<CartProps> = ({
 
 export const OrdersTrackingView: React.FC<{ orders: OrderRecord[] }> = ({ orders }) => (
   <div className="space-y-4">
-    <div className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center justify-between">
+    <div className="bg-white rounded-lg border border-slate-200 p-5 flex items-center justify-between">
       <div>
         <h2 className="text-lg font-bold text-slate-900">Orders &amp; Live Tracking</h2>
         <p className="text-xs text-slate-500">6-stage fulfillment timeline across all placed orders</p>
@@ -327,19 +327,19 @@ export const OrdersTrackingView: React.FC<{ orders: OrderRecord[] }> = ({ orders
     </div>
 
     {orders.length === 0 ? (
-      <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-sm text-slate-500">
+      <div className="bg-white rounded-lg border border-slate-200 p-12 text-center text-sm text-slate-500">
         No orders placed yet.
       </div>
     ) : (
       orders.map((o) => (
-        <div key={o.orderId} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+        <div key={o.orderId} className="bg-white rounded-lg border border-slate-200 p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-sm font-bold text-slate-900">
-                Order #{o.orderId} · <span className="text-[#6D28D9]">${Number(o.totalAmount).toFixed(2)}</span>
+                Order #{o.orderId} Â· <span className="text-[#6D28D9]">${Number(o.totalAmount).toFixed(2)}</span>
               </div>
               <div className="text-xs text-slate-500">
-                {o.createdAt} · {o.customerName} · {o.address}
+                {o.createdAt} Â· {o.customerName} Â· {o.address}
               </div>
             </div>
             <span className="px-3 py-1 rounded-full bg-violet-50 border border-violet-200 text-xs font-bold text-[#6D28D9]">
@@ -350,7 +350,7 @@ export const OrdersTrackingView: React.FC<{ orders: OrderRecord[] }> = ({ orders
           <div className="flex flex-wrap gap-2">
             {o.items.map((it, idx) => (
               <div key={idx} className="px-3 py-1.5 rounded-lg bg-[#F4F5F8] border border-slate-200 text-xs text-slate-700">
-                {it.qty}× {it.title} (${Number(it.price).toFixed(2)})
+                {it.qty}Ã— {it.title} (${Number(it.price).toFixed(2)})
               </div>
             ))}
           </div>

@@ -111,12 +111,12 @@ export const AuthViews: React.FC<Props> = ({ initialMode = "login", onSuccess, o
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
-        <div className="px-6 py-5 bg-gradient-to-r from-[#6D28D9] to-[#4F46E5] text-white flex items-center justify-between">
+      <div className="w-full max-w-md rounded-lg bg-white border border-slate-200 shadow-2xl overflow-hidden">
+        <div className="px-6 py-5 bg-[#5b21b6] text-white flex items-center justify-between">
           <div>
             <h2 className="text-lg font-bold">
               {mode === "login"
-                ? "Sign In to Nuvé. Market"
+                ? "Sign In to NuvÃ©. Market"
                 : mode === "register"
                 ? "Create Customer Account"
                 : mode === "verify"
@@ -265,7 +265,7 @@ export const AuthViews: React.FC<Props> = ({ initialMode = "login", onSuccess, o
               </div>
 
               <div className="text-center text-xs text-slate-500 pt-1">
-                New to Nuvé. Market?{" "}
+                New to NuvÃ©. Market?{" "}
                 <button
                   type="button"
                   onClick={() => {

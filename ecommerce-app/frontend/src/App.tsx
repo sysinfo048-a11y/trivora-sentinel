@@ -8,20 +8,13 @@ import { CartCheckoutView, OrdersTrackingView } from "./components/CartCheckoutV
 import { AccountView } from "./components/AccountView";
 import { AdminDashboardView } from "./components/AdminDashboardView";
 import {
-  Activity,
   AlertTriangle,
   Bell,
   Heart,
-  Home,
-  LayoutDashboard,
-  LogIn,
   Menu,
-  Package,
   RefreshCw,
   Search,
-  ShieldCheck,
   ShoppingBag,
-  Store,
   User as UserIcon,
   X,
 } from "lucide-react";
@@ -70,13 +63,12 @@ export default function App() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Sentinel Monitoring & Auto-Recovery State
   const [preCrashWarning, setPreCrashWarning] = useState<string | null>(null);
   const [outageError, setOutageError] = useState<{ code: number; msg: string } | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3200);
+    setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 3000);
   };
 
   useEffect(() => {
@@ -113,7 +105,7 @@ export default function App() {
         msg:
           err?.response?.data?.detail ||
           err?.message ||
-          "Service Unavailable — Storefront Memory/Worker Pool Exhausted",
+          "Service temporarily unavailable while capacity is being restored.",
       });
     }
   }, []);
@@ -154,7 +146,6 @@ export default function App() {
     loadUserContext();
   }, [fetchProductsAndHealth, loadCategories, loadUserContext]);
 
-  // Real-time Sentinel auto-recovery polling (1.2s during 503 outage, 2.5s normally)
   useEffect(() => {
     const ms = outageError ? 1200 : 2500;
     const timer = setInterval(fetchProductsAndHealth, ms);
@@ -169,7 +160,7 @@ export default function App() {
   const handleToggleWishlist = (productId: string) => {
     setWishlistIds((prev) => {
       const exists = prev.includes(productId);
-      showToast(exists ? "Removed from Wishlist" : "Saved to Wishlist");
+      showToast(exists ? "Removed from saved items" : "Saved to wishlist");
       return exists ? prev.filter((id) => id !== productId) : [productId, ...prev];
     });
   };
@@ -182,7 +173,7 @@ export default function App() {
       }
       return [...prev, { product, qty: Math.min(product.stock, qty) }];
     });
-    showToast(`Added ${product.title} to Cart`);
+    showToast(`Added "${product.title}" to bag`);
   };
 
   const handleBuyNow = (product: Product, qty = 1) => {
@@ -218,7 +209,7 @@ export default function App() {
     });
     if (res?.ok) {
       setCart([]);
-      showToast(`Order ${res.orderId} confirmed!`);
+      showToast(`Order ${res.orderId} placed`);
       await loadUserContext();
       await fetchProductsAndHealth();
       setActiveTab("orders");
@@ -243,37 +234,35 @@ export default function App() {
   const cartCount = cart.reduce((acc, c) => acc + c.qty, 0);
 
   const notifications = [
-    ...(preCrashWarning ? [{ id: "warn", title: "Performance Alert", desc: preCrashWarning }] : []),
-    ...(orders.slice(0, 2).map((o) => ({
+    ...(preCrashWarning ? [{ id: "warn", title: "Notice", desc: preCrashWarning }] : []),
+    ...orders.slice(0, 2).map((o) => ({
       id: o.orderId,
       title: `Order ${o.orderId} · ${o.trackingStage || o.status}`,
-      desc: `${o.items.length} item(s) · $${o.totalAmount}`,
-    }))),
-    { id: "promo", title: "Code SAVE20 Active", desc: "Enjoy 20% off your marketplace order." },
+      desc: `${o.items.length} item(s) · $${o.totalAmount.toFixed(2)}`,
+    })),
+    { id: "promo", title: "Seasonal Event", desc: "Apply code SAVE20 at checkout for 20% off." },
   ];
 
-  // HTTP 503 Sentinel Crash Screen
+  // HTTP 503 Maintenance / Recovery View
   if (outageError) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#5b21b6] via-[#6d28d9] to-[#4f46e5] flex items-center justify-center p-4">
-        <div className="max-w-lg w-full bg-white rounded-3xl border border-rose-200 p-8 shadow-2xl text-center">
-          <div className="w-16 h-16 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
-            <AlertTriangle className="w-8 h-8" />
+      <div className="min-h-screen bg-[#f4f5f8] flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-lg border border-gray-200 p-8 shadow-sm text-center">
+          <div className="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-6 h-6" />
           </div>
-          <div className="mt-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 text-rose-700 text-xs font-extrabold border border-rose-200">
-            HTTP {outageError.code} · SERVICE INTERRUPTED
-          </div>
-          <h1 className="mt-4 text-2xl font-extrabold text-[#111827]">Storefront Temporarily Unavailable</h1>
-          <p className="mt-2 text-sm text-slate-600">{outageError.msg}</p>
-          <div className="mt-6 bg-[#f4f5f8] rounded-2xl border border-slate-200 p-4 text-xs text-slate-600 flex items-center justify-center gap-2">
-            <RefreshCw className="w-4 h-4 text-violet-600 animate-spin" />
-            <span>Trivora Sentinel is diagnosing and repairing automatically. Store will resume on recovery...</span>
+          <div className="mt-4 text-xs font-semibold uppercase tracking-wider text-rose-600">HTTP {outageError.code}</div>
+          <h1 className="mt-1.5 text-xl font-bold text-gray-900">Storefront Temporarily Unavailable</h1>
+          <p className="mt-2 text-sm text-gray-600">{outageError.msg}</p>
+          <div className="mt-5 bg-gray-50 rounded-md border border-gray-200 px-3 py-2.5 text-xs text-gray-600 flex items-center justify-center gap-2">
+            <RefreshCw className="w-3.5 h-3.5 text-[#5b21b6] animate-spin" />
+            <span>Checking availability automatically...</span>
           </div>
           <button
             onClick={fetchProductsAndHealth}
-            className="mt-5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-xs font-bold shadow-sm hover:from-violet-700 hover:to-indigo-700"
+            className="mt-4 w-full py-2.5 rounded-md bg-[#5b21b6] hover:bg-[#4c1d95] text-white text-xs font-semibold transition"
           >
-            Retry Connection Now
+            Retry Now
           </button>
         </div>
       </div>
@@ -281,220 +270,221 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#5b21b6] via-[#6d28d9] to-[#4f46e5] p-2 sm:p-4 lg:p-6">
-      {/* Main Marketplace Frame */}
-      <div className="max-w-[1440px] mx-auto bg-[#f4f5f8] rounded-3xl shadow-2xl border border-white/25 overflow-hidden flex flex-col min-h-[calc(100vh-3rem)]">
-        {/* Sentinel Pre-Crash Degraded Warning Banner */}
-        {preCrashWarning && (
-          <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 text-xs text-amber-900">
-            <div className="flex items-center gap-2 font-semibold">
-              <Activity className="w-4 h-4 text-amber-600 animate-pulse shrink-0" />
+    <div className="min-h-screen bg-[#f4f5f8] flex flex-col">
+      {/* Top Announcement Strip */}
+      <div className="bg-[#4c1d95] text-white text-[11px] font-medium px-4 py-1.5 text-center tracking-wide">
+        Complimentary express shipping over $250 &nbsp;·&nbsp; Code <span className="font-bold">SAVE20</span> for 20% off &nbsp;·&nbsp; 30-day complimentary returns
+      </div>
+
+      {/* Pre-Crash Warning Banner (Visible only during active degradation) */}
+      {preCrashWarning && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-900">
+          <div className="max-w-[1380px] mx-auto flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 font-medium">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
               <span>{preCrashWarning}</span>
             </div>
-            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]">
-              <ShieldCheck className="w-3.5 h-3.5" /> Sentinel Telemetry Active
-            </span>
+            <span className="text-[11px] font-semibold text-amber-800">High Traffic Advisory</span>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* White Top Navigation Bar */}
-        <header className="bg-white border-b border-[#e4e7ec] sticky top-0 z-30">
-          <div className="px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            {/* Brand Logo + Primary Nav */}
-            <div className="flex items-center gap-6">
+      {/* Edge-to-Edge Store Header */}
+      <header className="bg-white border-b border-gray-200 sticky top-0 z-30">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-7">
+            <button
+              onClick={() => {
+                setActiveTab("home");
+                setSelectedCategory("all");
+              }}
+              className="text-left"
+            >
+              <span className="text-xl font-extrabold tracking-[0.18em] text-gray-900">NUVÉ</span>
+            </button>
+
+            <nav className="hidden md:flex items-center gap-5">
+              {(
+                [
+                  { id: "home", label: "Home" },
+                  { id: "shop", label: "Shop" },
+                  { id: "orders", label: "Orders" },
+                  { id: "account", label: "Account" },
+                  { id: "admin", label: "Admin" },
+                ] as { id: AppTab; label: string }[]
+              ).map((item) => {
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id)}
+                    className={`py-5 text-xs font-semibold border-b-2 transition ${
+                      active
+                        ? "border-[#5b21b6] text-[#5b21b6]"
+                        : "border-transparent text-gray-600 hover:text-gray-900"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* Search Input */}
+          <div className="hidden lg:flex flex-1 max-w-md relative">
+            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              value={globalSearch}
+              onChange={(e) => {
+                setGlobalSearch(e.target.value);
+                if (activeTab !== "shop" && e.target.value.trim()) setActiveTab("shop");
+              }}
+              placeholder="Search coats, cashmere, watches, bags..."
+              className="w-full pl-9 pr-8 py-2 rounded-md bg-gray-100 border border-transparent focus:bg-white focus:border-gray-300 text-xs text-gray-900 placeholder:text-gray-500 focus:outline-none transition"
+            />
+            {globalSearch && (
               <button
-                onClick={() => {
-                  setActiveTab("home");
-                  setSelectedCategory("all");
-                }}
-                className="flex items-center gap-2.5 text-left"
+                onClick={() => setGlobalSearch("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
               >
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm">
-                  N
-                </div>
-                <div>
-                  <div className="text-sm font-extrabold tracking-tight text-[#111827] leading-none">NUVÉ MARKET</div>
-                  <div className="text-[10px] font-semibold text-violet-600 tracking-wider uppercase mt-0.5">Curated Commerce</div>
-                </div>
+                <X className="w-3.5 h-3.5" />
               </button>
+            )}
+          </div>
 
-              <nav className="hidden md:flex items-center gap-1">
-                {[
-                  { id: "home", label: "Home", icon: Home },
-                  { id: "shop", label: "Shop", icon: Store },
-                  { id: "orders", label: "Orders", icon: Package },
-                  { id: "account", label: "Account", icon: UserIcon },
-                  { id: "admin", label: "Admin", icon: LayoutDashboard },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  const active = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => setActiveTab(item.id as AppTab)}
-                      className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
-                        active ? "bg-violet-50 text-violet-700" : "text-slate-600 hover:bg-slate-50 hover:text-[#111827]"
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5" /> {item.label}
+          {/* Right Header Controls */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="relative">
+              <button
+                onClick={() => setNotificationsOpen((v) => !v)}
+                title="Notifications"
+                className="p-2 rounded-md text-gray-600 hover:bg-gray-100 relative"
+              >
+                <Bell className="w-4 h-4" />
+                {orders.length > 0 && <span className="w-1.5 h-1.5 rounded-full bg-[#5b21b6] absolute top-2 right-2" />}
+              </button>
+              {notificationsOpen && (
+                <div className="absolute right-0 mt-2 w-72 bg-white rounded-lg border border-gray-200 shadow-lg p-3 z-40">
+                  <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+                    <span className="text-xs font-bold text-gray-900">Notifications</span>
+                    <button onClick={() => setNotificationsOpen(false)} className="text-gray-400 hover:text-gray-700">
+                      <X className="w-3.5 h-3.5" />
                     </button>
-                  );
-                })}
-              </nav>
+                  </div>
+                  <div className="mt-2 space-y-2">
+                    {notifications.map((n) => (
+                      <div key={n.id} className="p-2 rounded bg-gray-50 text-xs">
+                        <div className="font-semibold text-gray-900">{n.title}</div>
+                        <div className="text-gray-500 mt-0.5">{n.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Global Search */}
-            <div className="hidden lg:flex flex-1 max-w-md relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <button
+              onClick={() => {
+                if (user) setActiveTab("account");
+                else setAuthModalMode("login");
+              }}
+              title="Saved Items"
+              className="p-2 rounded-md text-gray-600 hover:bg-gray-100 relative"
+            >
+              <Heart className="w-4 h-4" />
+              {wishlistIds.length > 0 && (
+                <span className="absolute top-1 right-1 min-w-[15px] h-[15px] px-1 rounded-full bg-gray-900 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+                  {wishlistIds.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => setActiveTab("cart")}
+              className="px-3 py-1.5 rounded-md border border-gray-300 bg-white hover:bg-gray-50 text-gray-900 text-xs font-semibold flex items-center gap-1.5"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Bag</span>
+              <span className="tabular-nums text-[#5b21b6] font-bold">({cartCount})</span>
+            </button>
+
+            {user ? (
+              <button
+                onClick={() => setActiveTab("account")}
+                className="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-md border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-800"
+              >
+                <UserIcon className="w-3.5 h-3.5 text-gray-500" />
+                <span>{user.name.split(" ")[0]}</span>
+              </button>
+            ) : (
+              <button
+                onClick={() => setAuthModalMode("login")}
+                className="px-3.5 py-1.5 rounded-md bg-[#5b21b6] hover:bg-[#4c1d95] text-white text-xs font-semibold transition"
+              >
+                Sign In
+              </button>
+            )}
+
+            <button
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="md:hidden p-2 rounded-md border border-gray-200 text-gray-700"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Drawer */}
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t border-gray-200 px-4 py-3 bg-white space-y-2.5">
+            <div className="relative">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 value={globalSearch}
                 onChange={(e) => {
                   setGlobalSearch(e.target.value);
                   if (activeTab !== "shop" && e.target.value.trim()) setActiveTab("shop");
                 }}
-                placeholder="Search products, luxury brands, categories..."
-                className="w-full pl-10 pr-4 py-2 rounded-xl bg-[#f4f5f8] border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-violet-500"
+                placeholder="Search products..."
+                className="w-full pl-9 pr-3 py-2 rounded-md bg-gray-100 text-xs"
               />
             </div>
-
-            {/* Right Actions: Notifications, Wishlist, Cart, Profile */}
-            <div className="flex items-center gap-2">
-              <div className="relative">
+            <div className="grid grid-cols-3 gap-1.5">
+              {(["home", "shop", "cart", "orders", "account", "admin"] as AppTab[]).map((tab) => (
                 <button
-                  onClick={() => setNotificationsOpen((v) => !v)}
-                  title="Notifications"
-                  className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 relative"
+                  key={tab}
+                  onClick={() => {
+                    setActiveTab(tab);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`py-2 px-2 rounded-md text-xs font-semibold capitalize ${
+                    activeTab === tab ? "bg-[#5b21b6] text-white" : "bg-gray-100 text-gray-700"
+                  }`}
                 >
-                  <Bell className="w-4 h-4" />
-                  <span className="w-2 h-2 rounded-full bg-violet-600 absolute top-1.5 right-1.5" />
+                  {tab}
                 </button>
-                {notificationsOpen && (
-                  <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl border border-slate-200 shadow-xl p-3 z-40">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                      <span className="text-xs font-extrabold text-[#111827]">Notifications</span>
-                      <button onClick={() => setNotificationsOpen(false)} className="text-slate-400 hover:text-slate-600">
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    <div className="mt-2 space-y-2">
-                      {notifications.map((n) => (
-                        <div key={n.id} className="p-2 rounded-xl bg-[#f4f5f8] text-xs">
-                          <div className="font-bold text-[#111827]">{n.title}</div>
-                          <div className="text-slate-500 mt-0.5">{n.desc}</div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <button
-                onClick={() => {
-                  if (user) setActiveTab("account");
-                  else setAuthModalMode("login");
-                }}
-                title="Wishlist"
-                className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 relative"
-              >
-                <Heart className="w-4 h-4" />
-                {wishlistIds.length > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
-                    {wishlistIds.length}
-                  </span>
-                )}
-              </button>
-
-              <button
-                onClick={() => setActiveTab("cart")}
-                className="px-3 py-2 rounded-xl border border-violet-200 bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs font-bold flex items-center gap-1.5 relative"
-              >
-                <ShoppingBag className="w-4 h-4" />
-                <span className="hidden sm:inline">Cart</span>
-                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-violet-600 text-white text-[10px] font-bold flex items-center justify-center">
-                  {cartCount}
-                </span>
-              </button>
-
-              {user ? (
-                <button
-                  onClick={() => setActiveTab("account")}
-                  className="hidden sm:flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:border-violet-300"
-                >
-                  <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-violet-600 to-indigo-600 text-white text-xs font-bold flex items-center justify-center">
-                    {user.name[0]?.toUpperCase()}
-                  </div>
-                  <div className="text-left">
-                    <div className="text-xs font-bold text-[#111827] leading-none">{user.name.split(" ")[0]}</div>
-                    <div className="text-[10px] text-slate-500 uppercase">{user.role}</div>
-                  </div>
-                </button>
-              ) : (
-                <button
-                  onClick={() => setAuthModalMode("login")}
-                  className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white text-xs font-bold shadow-sm flex items-center gap-1.5"
-                >
-                  <LogIn className="w-3.5 h-3.5" /> Sign In
-                </button>
-              )}
-
-              <button
-                onClick={() => setMobileMenuOpen((v) => !v)}
-                className="md:hidden p-2 rounded-xl border border-slate-200 text-slate-600"
-              >
-                <Menu className="w-4 h-4" />
-              </button>
+              ))}
             </div>
           </div>
+        )}
 
-          {/* Mobile Drawer Menu */}
-          {mobileMenuOpen && (
-            <div className="md:hidden border-t border-slate-100 px-4 py-3 bg-white space-y-2">
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  value={globalSearch}
-                  onChange={(e) => {
-                    setGlobalSearch(e.target.value);
-                    if (activeTab !== "shop" && e.target.value.trim()) setActiveTab("shop");
-                  }}
-                  placeholder="Search catalog..."
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#f4f5f8] border border-slate-200 text-xs"
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {(["home", "shop", "cart", "orders", "account", "admin"] as AppTab[]).map((tab) => (
-                  <button
-                    key={tab}
-                    onClick={() => {
-                      setActiveTab(tab);
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`py-2 px-2 rounded-xl text-xs font-bold capitalize ${
-                      activeTab === tab ? "bg-violet-600 text-white" : "bg-[#f4f5f8] text-slate-700"
-                    }`}
-                  >
-                    {tab}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Category Quick Navigation Strip */}
-          {(activeTab === "home" || activeTab === "shop") && (
-            <div className="px-4 sm:px-6 py-2 bg-[#fafbfc] border-t border-slate-100 flex items-center gap-2 overflow-x-auto">
+        {/* Secondary Category Navigation Strip */}
+        {(activeTab === "home" || activeTab === "shop") && (
+          <div className="border-t border-gray-100 bg-white">
+            <div className="max-w-[1380px] mx-auto px-4 sm:px-6 flex items-center gap-6 overflow-x-auto text-xs">
               <button
                 onClick={() => {
                   setSelectedCategory("all");
                   setActiveTab("shop");
                 }}
-                className={`shrink-0 px-3 py-1 rounded-full text-xs font-bold transition ${
+                className={`shrink-0 py-2.5 border-b-2 font-medium transition ${
                   selectedCategory === "all" && activeTab === "shop"
-                    ? "bg-violet-600 text-white"
-                    : "bg-white border border-slate-200 text-slate-600 hover:border-violet-300"
+                    ? "border-[#5b21b6] text-[#5b21b6] font-semibold"
+                    : "border-transparent text-gray-600 hover:text-gray-900"
                 }`}
               >
-                All Products
+                All Departments
               </button>
               {categories.map((cat) => (
                 <button
@@ -503,119 +493,179 @@ export default function App() {
                     setSelectedCategory(cat.name);
                     setActiveTab("shop");
                   }}
-                  className={`shrink-0 px-3 py-1 rounded-full text-xs font-bold transition ${
+                  className={`shrink-0 py-2.5 border-b-2 font-medium transition ${
                     selectedCategory === cat.name && activeTab === "shop"
-                      ? "bg-violet-600 text-white"
-                      : "bg-white border border-slate-200 text-slate-600 hover:border-violet-300"
+                      ? "border-[#5b21b6] text-[#5b21b6] font-semibold"
+                      : "border-transparent text-gray-600 hover:text-gray-900"
                   }`}
                 >
                   {cat.name}
                 </button>
               ))}
             </div>
-          )}
-        </header>
+          </div>
+        )}
+      </header>
 
-        {/* Main Workspace Content */}
-        <main className="flex-1 p-4 sm:p-6">
-          {(activeTab === "home" || activeTab === "shop") && (
-            <ShopListingView
-              mode={activeTab}
-              products={products}
-              categories={categories}
-              wishlistIds={wishlistIds}
-              recentlyViewed={recentlyViewedProducts}
-              globalSearch={globalSearch}
-              selectedCategory={selectedCategory}
-              onSelectCategory={setSelectedCategory}
-              onToggleWishlist={handleToggleWishlist}
-              onAddToCart={handleAddToCart}
-              onBuyNow={handleBuyNow}
-              onOpenProduct={handleOpenProduct}
-              onNavigateShop={(cat) => {
-                if (cat) setSelectedCategory(cat);
-                setActiveTab("shop");
-              }}
-            />
-          )}
+      {/* Main Content Workspace */}
+      <main className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        {(activeTab === "home" || activeTab === "shop") && (
+          <ShopListingView
+            mode={activeTab}
+            products={products}
+            categories={categories}
+            wishlistIds={wishlistIds}
+            recentlyViewed={recentlyViewedProducts}
+            globalSearch={globalSearch}
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+            onToggleWishlist={handleToggleWishlist}
+            onAddToCart={handleAddToCart}
+            onBuyNow={handleBuyNow}
+            onOpenProduct={handleOpenProduct}
+            onNavigateShop={(cat) => {
+              if (cat) setSelectedCategory(cat);
+              setActiveTab("shop");
+            }}
+          />
+        )}
 
-          {activeTab === "cart" && (
-            <CartCheckoutView
-              cart={cart}
+        {activeTab === "cart" && (
+          <CartCheckoutView
+            cart={cart}
+            user={user}
+            addresses={addresses}
+            onUpdateQty={handleUpdateQty}
+            onPlaceOrder={handlePlaceOrder}
+            onContinueShopping={() => setActiveTab("shop")}
+          />
+        )}
+
+        {activeTab === "orders" && <OrdersTrackingView orders={orders} />}
+
+        {activeTab === "account" &&
+          (user ? (
+            <AccountView
               user={user}
               addresses={addresses}
-              onUpdateQty={handleUpdateQty}
-              onPlaceOrder={handlePlaceOrder}
-              onContinueShopping={() => setActiveTab("shop")}
+              orders={orders}
+              wishlist={wishlistProducts}
+              recentlyViewed={recentlyViewedProducts}
+              onUserUpdated={(u) => setUser(u)}
+              onRefreshAddresses={loadUserContext}
+              onAddToCart={(p) => handleAddToCart(p, 1)}
+              onOpenProduct={handleOpenProduct}
+              onLogout={handleLogout}
             />
-          )}
-
-          {activeTab === "orders" && <OrdersTrackingView orders={orders} />}
-
-          {activeTab === "account" &&
-            (user ? (
-              <AccountView
-                user={user}
-                addresses={addresses}
-                orders={orders}
-                wishlist={wishlistProducts}
-                recentlyViewed={recentlyViewedProducts}
-                onUserUpdated={(u) => setUser(u)}
-                onRefreshAddresses={loadUserContext}
-                onAddToCart={(p) => handleAddToCart(p, 1)}
-                onOpenProduct={handleOpenProduct}
-                onLogout={handleLogout}
-              />
-            ) : (
-              <div className="bg-white rounded-2xl border border-[#e4e7ec] p-10 text-center max-w-lg mx-auto shadow-sm">
-                <UserIcon className="w-10 h-10 text-violet-600 mx-auto" />
-                <h2 className="mt-3 text-lg font-extrabold text-[#111827]">Sign in to access your Account</h2>
-                <p className="mt-1 text-xs text-slate-500">
-                  Manage saved addresses, view order history, edit profile settings, and sync your wishlist.
-                </p>
-                <div className="mt-5 flex justify-center gap-3">
-                  <button
-                    onClick={() => setAuthModalMode("login")}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-xs font-bold shadow-sm"
-                  >
-                    Sign In
-                  </button>
-                  <button
-                    onClick={() => setAuthModalMode("register")}
-                    className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50"
-                  >
-                    Create Account
-                  </button>
-                </div>
+          ) : (
+            <div className="bg-white rounded-lg border border-gray-200 p-10 text-center max-w-md mx-auto">
+              <UserIcon className="w-8 h-8 text-gray-400 mx-auto" />
+              <h2 className="mt-3 text-base font-bold text-gray-900">Sign in to your account</h2>
+              <p className="mt-1 text-xs text-gray-500">
+                Access saved delivery addresses, order history, saved items, and account details.
+              </p>
+              <div className="mt-5 flex justify-center gap-2.5">
+                <button
+                  onClick={() => setAuthModalMode("login")}
+                  className="px-5 py-2 rounded-md bg-[#5b21b6] hover:bg-[#4c1d95] text-white text-xs font-semibold"
+                >
+                  Sign In
+                </button>
+                <button
+                  onClick={() => setAuthModalMode("register")}
+                  className="px-5 py-2 rounded-md border border-gray-300 text-gray-700 text-xs font-semibold hover:bg-gray-50"
+                >
+                  Register
+                </button>
               </div>
-            ))}
+            </div>
+          ))}
 
-          {activeTab === "admin" && (
-            <AdminDashboardView
-              products={products}
-              categories={categories}
-              user={user}
-              onRefreshCatalog={async () => {
-                await fetchProductsAndHealth();
-                await loadCategories();
-              }}
-              onSignInAdmin={() => setAuthModalMode("login")}
-            />
-          )}
-        </main>
+        {activeTab === "admin" && (
+          <AdminDashboardView
+            products={products}
+            categories={categories}
+            user={user}
+            onRefreshCatalog={async () => {
+              await fetchProductsAndHealth();
+              await loadCategories();
+            }}
+            onSignInAdmin={() => setAuthModalMode("login")}
+          />
+        )}
+      </main>
 
-        {/* Footer */}
-        <footer className="bg-white border-t border-[#e4e7ec] px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-          <div>Nuvé Marketplace · Luxury Retail & Order Tracking Platform</div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> Telemetry Protected by Trivora Sentinel
-            </span>
+      {/* Authentic Retail Multi-Column Footer */}
+      <footer className="bg-white border-t border-gray-200 mt-10">
+        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-10 grid grid-cols-2 md:grid-cols-4 gap-8 text-xs">
+          <div>
+            <div className="text-sm font-extrabold tracking-[0.18em] text-gray-900">NUVÉ</div>
+            <p className="mt-2.5 text-gray-500 leading-relaxed">
+              Modern tailoring, natural knitwear, and everyday leather essentials. Based in New York & London.
+            </p>
           </div>
-        </footer>
-      </div>
+          <div>
+            <div className="font-bold text-gray-900 uppercase tracking-wider text-[11px]">Departments</div>
+            <ul className="mt-2.5 space-y-1.5 text-gray-600">
+              {categories.slice(0, 5).map((c) => (
+                <li key={c.id}>
+                  <button
+                    onClick={() => {
+                      setSelectedCategory(c.name);
+                      setActiveTab("shop");
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="hover:text-[#5b21b6]"
+                  >
+                    {c.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <div className="font-bold text-gray-900 uppercase tracking-wider text-[11px]">Customer Service</div>
+            <ul className="mt-2.5 space-y-1.5 text-gray-600">
+              <li>
+                <button onClick={() => setActiveTab("orders")} className="hover:text-[#5b21b6]">
+                  Track Your Order
+                </button>
+              </li>
+              <li>
+                <button onClick={() => setActiveTab("account")} className="hover:text-[#5b21b6]">
+                  Returns & Exchanges
+                </button>
+              </li>
+              <li>
+                <button onClick={() => setActiveTab("shop")} className="hover:text-[#5b21b6]">
+                  Shipping Information
+                </button>
+              </li>
+              <li>
+                <button onClick={() => setActiveTab("admin")} className="hover:text-[#5b21b6]">
+                  Store Operations
+                </button>
+              </li>
+            </ul>
+          </div>
+          <div>
+            <div className="font-bold text-gray-900 uppercase tracking-wider text-[11px]">Customer Support</div>
+            <div className="mt-2.5 space-y-1 text-gray-600">
+              <div>support@nuve.shop</div>
+              <div>Mon – Sat · 09:00 – 19:00 EST</div>
+              <div className="pt-2 text-[11px] text-gray-400">Free Priority Courier over $250</div>
+            </div>
+          </div>
+        </div>
+        <div className="border-t border-gray-100">
+          <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-gray-500">
+            <div>© 2026 Nuvé Store. All rights reserved.</div>
+            <div>Express Courier · Pay on Delivery · Corporate Invoice · Bank Transfer</div>
+          </div>
+        </div>
+      </footer>
 
-      {/* Product Details Modal */}
+      {/* Product Detail Modal */}
       {detailProductId && (
         <ProductDetailModal
           productId={detailProductId}
@@ -636,14 +686,14 @@ export default function App() {
             setUser(loggedInUser);
             setAuthModalMode(null);
             await loadUserContext();
-            showToast(`Welcome back, ${loggedInUser.name}`);
+            showToast(`Signed in as ${loggedInUser.name}`);
           }}
         />
       )}
 
       {/* Toast Notification */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[#111827] text-white text-xs font-bold shadow-xl border border-white/10">
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-md bg-gray-900 text-white text-xs font-medium shadow-lg">
           {toast}
         </div>
       )}

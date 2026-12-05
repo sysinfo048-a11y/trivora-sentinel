@@ -79,8 +79,8 @@ export const AccountView: React.FC<Props> = ({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-4 space-y-2 h-fit">
-        <div className="p-3 rounded-xl bg-gradient-to-r from-violet-50 to-indigo-50 border border-violet-100 mb-3">
+      <div className="lg:col-span-3 bg-white rounded-lg border border-slate-200 p-4 space-y-2 h-fit">
+        <div className="p-3 rounded-md bg-gray-50 border border-violet-100 mb-3">
           <div className="text-sm font-bold text-slate-900">{user.name}</div>
           <div className="text-xs text-slate-500">{user.email}</div>
           <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full bg-[#6D28D9] text-white text-[10px] font-semibold uppercase">
@@ -105,7 +105,7 @@ export const AccountView: React.FC<Props> = ({
                 setMsg(null);
                 setTab(item.k as typeof tab);
               }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold cursor-pointer ${
+              className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-md text-xs font-semibold cursor-pointer ${
                 tab === item.k
                   ? "bg-[#6D28D9] text-white"
                   : "text-slate-600 hover:bg-slate-100"
@@ -120,13 +120,13 @@ export const AccountView: React.FC<Props> = ({
         <button
           type="button"
           onClick={onLogout}
-          className="w-full mt-3 py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold cursor-pointer"
+          className="w-full mt-3 py-2 rounded-md border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold cursor-pointer"
         >
           Sign Out
         </button>
       </div>
 
-      <div className="lg:col-span-9 bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+      <div className="lg:col-span-9 bg-white rounded-lg border border-slate-200 p-6 space-y-5">
         {msg && (
           <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
             {msg}
@@ -157,7 +157,7 @@ export const AccountView: React.FC<Props> = ({
             </div>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer"
+              className="px-5 py-2.5 rounded-md bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer"
             >
               Save Changes
             </button>
@@ -169,7 +169,7 @@ export const AccountView: React.FC<Props> = ({
             <h3 className="text-lg font-bold text-slate-900">Saved Addresses</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {addresses.map((a) => (
-                <div key={a.id} className="p-4 rounded-xl bg-[#F4F5F8] border border-slate-200 flex justify-between items-start gap-2">
+                <div key={a.id} className="p-4 rounded-md bg-[#F4F5F8] border border-slate-200 flex justify-between items-start gap-2">
                   <div className="text-xs space-y-0.5">
                     <div className="font-bold text-[#6D28D9] uppercase">{a.label}</div>
                     <div className="font-semibold text-slate-800">{a.recipient}</div>
@@ -190,7 +190,7 @@ export const AccountView: React.FC<Props> = ({
               ))}
             </div>
 
-            <form onSubmit={handleAddAddress} className="p-4 rounded-xl border border-slate-200 space-y-3 max-w-lg">
+            <form onSubmit={handleAddAddress} className="p-4 rounded-md border border-slate-200 space-y-3 max-w-lg">
               <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 <Plus className="w-4 h-4 text-[#6D28D9]" />
                 <span>Add New Address</span>
@@ -243,12 +243,12 @@ export const AccountView: React.FC<Props> = ({
           <div className="space-y-4">
             <h3 className="text-lg font-bold text-slate-900">My Orders</h3>
             {orders.map((o) => (
-              <div key={o.orderId} className="p-4 rounded-xl bg-[#F4F5F8] border border-slate-200 space-y-3">
+              <div key={o.orderId} className="p-4 rounded-md bg-[#F4F5F8] border border-slate-200 space-y-3">
                 <div className="flex justify-between text-sm font-bold">
                   <span>Order #{o.orderId}</span>
                   <span className="text-[#6D28D9]">${Number(o.totalAmount).toFixed(2)}</span>
                 </div>
-                <div className="text-xs text-slate-500">{o.createdAt} · {o.address}</div>
+                <div className="text-xs text-slate-500">{o.createdAt} Â· {o.address}</div>
                 <OrderTimeline stage={o.trackingStage || o.status} />
               </div>
             ))}
@@ -262,7 +262,7 @@ export const AccountView: React.FC<Props> = ({
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {(tab === "wishlist" ? wishlist : recentlyViewed).map((p) => (
-                <div key={p.id} className="p-3 rounded-xl border border-slate-200 space-y-2.5">
+                <div key={p.id} className="p-3 rounded-md border border-slate-200 space-y-2.5">
                   <button type="button" onClick={() => onOpenProduct(p)} className="w-full aspect-[4/5] rounded-lg overflow-hidden block cursor-pointer">
                     <img src={p.image} alt={p.title} className="w-full h-full object-cover" />
                   </button>
@@ -305,7 +305,7 @@ export const AccountView: React.FC<Props> = ({
             />
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer"
+              className="px-5 py-2.5 rounded-md bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer"
             >
               Update Password
             </button>

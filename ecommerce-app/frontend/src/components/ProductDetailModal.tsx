@@ -58,7 +58,7 @@ export const ProductDetailModal: React.FC<Props> = ({
   if (!product) {
     return (
       <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-        <div className="bg-white rounded-2xl p-8 text-sm text-slate-600">Loading product details...</div>
+        <div className="bg-white rounded-lg p-8 text-sm text-slate-600">Loading product details...</div>
       </div>
     );
   }
@@ -68,10 +68,10 @@ export const ProductDetailModal: React.FC<Props> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-      <div className="bg-white rounded-2xl border border-slate-200 max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl">
+      <div className="bg-white rounded-lg border border-slate-200 max-w-4xl w-full max-h-[92vh] overflow-y-auto shadow-2xl">
         <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-xs px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="text-xs font-semibold uppercase tracking-wider text-[#6D28D9]">
-            {product.brand} · {product.category}
+            {product.brand} Â· {product.category}
           </div>
           <button
             type="button"
@@ -86,7 +86,7 @@ export const ProductDetailModal: React.FC<Props> = ({
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
             {/* Gallery */}
             <div className="md:col-span-5 space-y-3">
-              <div className="aspect-[4/5] rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
+              <div className="aspect-[4/5] rounded-md overflow-hidden bg-slate-100 border border-slate-200">
                 <img src={activeImage || product.image} alt={product.title} className="w-full h-full object-cover" />
               </div>
               <div className="flex gap-2">
@@ -137,7 +137,7 @@ export const ProductDetailModal: React.FC<Props> = ({
 
               <p className="text-sm text-slate-600 leading-relaxed">{product.description}</p>
 
-              <div className="p-4 rounded-xl bg-[#F4F5F8] border border-slate-200 space-y-2">
+              <div className="p-4 rounded-md bg-[#F4F5F8] border border-slate-200 space-y-2">
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Technical Specifications
                 </div>
@@ -174,7 +174,7 @@ export const ProductDetailModal: React.FC<Props> = ({
                   type="button"
                   disabled={product.stock === 0}
                   onClick={() => onAddToCart(product, qty)}
-                  className="flex-1 py-3 px-4 rounded-xl border border-[#6D28D9] text-[#6D28D9] hover:bg-violet-50 text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="flex-1 py-3 px-4 rounded-md border border-[#6D28D9] text-[#6D28D9] hover:bg-violet-50 text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <ShoppingCart className="w-4 h-4" />
                   <span>Add to Cart</span>
@@ -184,7 +184,7 @@ export const ProductDetailModal: React.FC<Props> = ({
                   type="button"
                   disabled={product.stock === 0}
                   onClick={() => onBuyNow(product, qty)}
-                  className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-[#6D28D9] to-[#4F46E5] hover:from-[#5B21B6] hover:to-[#4338CA] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
+                  className="flex-1 py-3 px-4 rounded-md bg-[#5b21b6] hover:from-[#5B21B6] hover:to-[#4338CA] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
                 >
                   <Zap className="w-4 h-4" />
                   <span>Buy Now</span>
@@ -201,7 +201,7 @@ export const ProductDetailModal: React.FC<Props> = ({
               </h3>
               <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
                 {(product.customerReviews || []).map((r) => (
-                  <div key={r.id} className="p-3.5 rounded-xl bg-[#F4F5F8] border border-slate-200 space-y-1">
+                  <div key={r.id} className="p-3.5 rounded-md bg-[#F4F5F8] border border-slate-200 space-y-1">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-slate-800">{r.author}</span>
                       <span className="text-slate-400">{r.created_at}</span>
@@ -217,7 +217,7 @@ export const ProductDetailModal: React.FC<Props> = ({
               </div>
             </div>
 
-            <form onSubmit={handleReviewSubmit} className="md:col-span-5 p-4 rounded-xl bg-[#F4F5F8] border border-slate-200 space-y-3">
+            <form onSubmit={handleReviewSubmit} className="md:col-span-5 p-4 rounded-md bg-[#F4F5F8] border border-slate-200 space-y-3">
               <div className="text-sm font-bold text-slate-800">Write a Review</div>
               <input
                 type="text"
@@ -232,11 +232,11 @@ export const ProductDetailModal: React.FC<Props> = ({
                 onChange={(e) => setReviewRating(Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs"
               >
-                <option value={5}>5 Stars — Excellent</option>
-                <option value={4}>4 Stars — Very Good</option>
-                <option value={3}>3 Stars — Good</option>
-                <option value={2}>2 Stars — Fair</option>
-                <option value={1}>1 Star — Poor</option>
+                <option value={5}>5 Stars â€” Excellent</option>
+                <option value={4}>4 Stars â€” Very Good</option>
+                <option value={3}>3 Stars â€” Good</option>
+                <option value={2}>2 Stars â€” Fair</option>
+                <option value={1}>1 Star â€” Poor</option>
               </select>
               <textarea
                 value={reviewComment}
@@ -266,7 +266,7 @@ export const ProductDetailModal: React.FC<Props> = ({
                     key={rel.id}
                     type="button"
                     onClick={() => onSelectRelated(rel)}
-                    className="text-left p-3 rounded-xl border border-slate-200 hover:border-[#6D28D9] flex items-center gap-3 cursor-pointer"
+                    className="text-left p-3 rounded-md border border-slate-200 hover:border-[#6D28D9] flex items-center gap-3 cursor-pointer"
                   >
                     <img src={rel.image} alt={rel.title} className="w-14 h-16 rounded-lg object-cover shrink-0" />
                     <div className="min-w-0">

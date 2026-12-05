@@ -37,7 +37,7 @@ export const AdminDashboardView: React.FC<Props> = ({
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
-  const [brand, setBrand] = useState("Nuvé Atelier");
+  const [brand, setBrand] = useState("NuvÃ© Atelier");
   const [category, setCategory] = useState("Outerwear");
   const [price, setPrice] = useState("199");
   const [mrp, setMrp] = useState("249");
@@ -69,7 +69,7 @@ export const AdminDashboardView: React.FC<Props> = ({
 
   if (!isAdmin) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-4">
+      <div className="bg-white rounded-lg border border-slate-200 p-10 text-center space-y-4">
         <BarChart3 className="w-10 h-10 text-[#6D28D9] mx-auto" />
         <h2 className="text-xl font-bold text-slate-900">Admin Console Access Required</h2>
         <p className="text-sm text-slate-500 max-w-md mx-auto">
@@ -78,7 +78,7 @@ export const AdminDashboardView: React.FC<Props> = ({
         <button
           type="button"
           onClick={onSignInAdmin}
-          className="px-6 py-2.5 rounded-xl bg-[#6D28D9] text-white text-sm font-semibold cursor-pointer"
+          className="px-6 py-2.5 rounded-md bg-[#6D28D9] text-white text-sm font-semibold cursor-pointer"
         >
           Sign In as Admin
         </button>
@@ -128,7 +128,7 @@ export const AdminDashboardView: React.FC<Props> = ({
 
   return (
     <div className="space-y-5">
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-lg border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {[
             { k: "overview", label: "Sales Overview" },
@@ -141,7 +141,7 @@ export const AdminDashboardView: React.FC<Props> = ({
               key={t.k}
               type="button"
               onClick={() => setTab(t.k as typeof tab)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
+              className={`px-3.5 py-2 rounded-md text-xs font-semibold cursor-pointer ${
                 tab === t.k ? "bg-[#6D28D9] text-white" : "bg-[#F4F5F8] text-slate-700 hover:bg-slate-200"
               }`}
             >
@@ -153,7 +153,7 @@ export const AdminDashboardView: React.FC<Props> = ({
         <button
           type="button"
           onClick={handleExportCsv}
-          className="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+          className="px-3.5 py-2 rounded-md border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5 text-[#6D28D9]" />
           <span>Export Sales Report (CSV)</span>
@@ -171,12 +171,12 @@ export const AdminDashboardView: React.FC<Props> = ({
             ].map((kpi) => {
               const Icon = kpi.icon;
               return (
-                <div key={kpi.label} className="bg-white rounded-2xl border border-slate-200 p-5 flex items-center justify-between">
+                <div key={kpi.label} className="bg-white rounded-lg border border-slate-200 p-5 flex items-center justify-between">
                   <div>
                     <div className="text-xs font-medium text-slate-500">{kpi.label}</div>
                     <div className="text-2xl font-extrabold text-slate-900 mt-1">{kpi.val}</div>
                   </div>
-                  <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${kpi.bg}`}>
+                  <div className={`w-11 h-11 rounded-md flex items-center justify-center ${kpi.bg}`}>
                     <Icon className="w-5 h-5" />
                   </div>
                 </div>
@@ -185,7 +185,7 @@ export const AdminDashboardView: React.FC<Props> = ({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            <div className="lg:col-span-7 bg-white rounded-lg border border-slate-200 p-5 space-y-4">
               <div className="text-sm font-bold text-slate-900">Weekly Revenue Trend</div>
               <div className="grid grid-cols-6 gap-3 items-end h-44 pt-4">
                 {overview.revenueSeries.map((pt) => {
@@ -205,13 +205,13 @@ export const AdminDashboardView: React.FC<Props> = ({
               </div>
             </div>
 
-            <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+            <div className="lg:col-span-5 bg-white rounded-lg border border-slate-200 p-5 space-y-3">
               <div className="text-sm font-bold text-slate-900">Low Stock Inventory Alerts</div>
               {overview.lowStockItems.length === 0 ? (
                 <div className="text-xs text-slate-500">All SKUs have healthy stock levels.</div>
               ) : (
                 overview.lowStockItems.map((it) => (
-                  <div key={it.id} className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex justify-between text-xs">
+                  <div key={it.id} className="p-3 rounded-md bg-amber-50 border border-amber-200 flex justify-between text-xs">
                     <span className="font-semibold text-slate-800">{it.title}</span>
                     <span className="font-bold text-amber-700">{it.stock} left</span>
                   </div>
@@ -224,7 +224,7 @@ export const AdminDashboardView: React.FC<Props> = ({
 
       {tab === "products" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <form onSubmit={handleSaveProduct} className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 space-y-3 h-fit">
+          <form onSubmit={handleSaveProduct} className="lg:col-span-4 bg-white rounded-lg border border-slate-200 p-5 space-y-3 h-fit">
             <div className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
               <Plus className="w-4 h-4 text-[#6D28D9]" />
               <span>{editingId ? "Edit Product" : "Add New Product"}</span>
@@ -253,18 +253,18 @@ export const AdminDashboardView: React.FC<Props> = ({
             </select>
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description" rows={2} className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs" />
             <div className="flex gap-2">
-              <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer">
+              <button type="submit" className="flex-1 py-2.5 rounded-md bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer">
                 {editingId ? "Update Product" : "Create Product"}
               </button>
               {editingId && (
-                <button type="button" onClick={() => { setEditingId(null); setTitle(""); }} className="px-3 py-2 rounded-xl bg-slate-100 text-xs cursor-pointer">
+                <button type="button" onClick={() => { setEditingId(null); setTitle(""); }} className="px-3 py-2 rounded-md bg-slate-100 text-xs cursor-pointer">
                   Cancel
                 </button>
               )}
             </div>
           </form>
 
-          <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 overflow-x-auto">
+          <div className="lg:col-span-8 bg-white rounded-lg border border-slate-200 p-5 overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
@@ -321,14 +321,14 @@ export const AdminDashboardView: React.FC<Props> = ({
       )}
 
       {tab === "orders" && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+        <div className="bg-white rounded-lg border border-slate-200 p-5 space-y-3">
           {orders.map((o) => (
-            <div key={o.orderId} className="p-4 rounded-xl bg-[#F4F5F8] border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div key={o.orderId} className="p-4 rounded-md bg-[#F4F5F8] border border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="text-sm font-bold text-slate-900">
-                  #{o.orderId} · {o.customerName} · ${o.totalAmount.toFixed(2)}
+                  #{o.orderId} Â· {o.customerName} Â· ${o.totalAmount.toFixed(2)}
                 </div>
-                <div className="text-xs text-slate-500">{o.createdAt} · {o.address}</div>
+                <div className="text-xs text-slate-500">{o.createdAt} Â· {o.address}</div>
               </div>
               <select
                 value={o.trackingStage || o.status}
@@ -348,7 +348,7 @@ export const AdminDashboardView: React.FC<Props> = ({
       )}
 
       {tab === "customers" && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 overflow-x-auto">
+        <div className="bg-white rounded-lg border border-slate-200 p-5 overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
@@ -384,19 +384,19 @@ export const AdminDashboardView: React.FC<Props> = ({
               setCatDesc("");
               await onRefreshCatalog();
             }}
-            className="md:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 space-y-3 h-fit"
+            className="md:col-span-4 bg-white rounded-lg border border-slate-200 p-5 space-y-3 h-fit"
           >
             <div className="text-sm font-bold text-slate-900">Add Category</div>
             <input type="text" value={catName} onChange={(e) => setCatName(e.target.value)} placeholder="Category Name" className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs" required />
             <input type="text" value={catDesc} onChange={(e) => setCatDesc(e.target.value)} placeholder="Description" className="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs" />
-            <button type="submit" className="w-full py-2 rounded-xl bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer">
+            <button type="submit" className="w-full py-2 rounded-md bg-[#6D28D9] text-white text-xs font-semibold cursor-pointer">
               Add Category
             </button>
           </form>
 
-          <div className="md:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5">
+          <div className="md:col-span-8 bg-white rounded-lg border border-slate-200 p-5 space-y-2.5">
             {categories.map((c) => (
-              <div key={c.id} className="p-3 rounded-xl bg-[#F4F5F8] border border-slate-200 flex items-center justify-between">
+              <div key={c.id} className="p-3 rounded-md bg-[#F4F5F8] border border-slate-200 flex items-center justify-between">
                 <div>
                   <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                     <Package className="w-3.5 h-3.5 text-[#6D28D9]" />
