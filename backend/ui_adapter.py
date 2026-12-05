@@ -442,16 +442,16 @@ def _kpis() -> KpiMetrics:
     samples = db.recent_samples(120)
     latest = samples[-1] if samples else {}
     prev = samples[-16] if len(samples) >= 16 else (samples[0] if samples else {})
-    recovered = [i for i in db.list_incidents(200) if i["status"] == "recovered"]
-    mttr = (
-        sum(
-            max(1.0, (i.get("resolved_at") or i["updated_at"]) - (i.get("detected_at") or i["created_at"]))
-            for i in recovered
-        )
-        / len(recovered)
-        if recovered
-        else 0
-    )
+    all_incs = db.list_incidents(200)
+    recovered = [i for i in all_incs if i["status"] == "recovered"]
+    mttrs = [
+        max(1.0, (i.get("resolved_at") or i["updated_at"]) - (i.get("detected_at") or i["created_at"]))
+        for i in recovered
+    ]
+    mttr = sum(mttrs) / len(mttrs) if mttrs else 0
+    baseline_s = float(settings.manual_mttr_baseline_s)
+    avoided_s = sum(max(0.0, baseline_s - m) for m in mttrs)
+    total_cost = sum(float(i.get("cost_usd") or 0.0) for i in all_incs)
     return KpiMetrics(
         activeServers=1,
         activeServersDelta="0",
@@ -464,6 +464,9 @@ def _kpis() -> KpiMetrics:
         globalUptime=_uptime(samples),
         mttrAvgSec=int(mttr),
         autoHealedCount=len(recovered),
+        downtimeAvoidedSec=int(round(avoided_s)),
+        costPerIncidentUsd=round(total_cost / len(all_incs), 6) if all_incs else 0.0,
+        manualBaselineSec=int(round(baseline_s)),
     )
 
 

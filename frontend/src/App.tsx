@@ -1124,6 +1124,30 @@ export function App() {
                 })}
               </div>
 
+              {/* Impact & Cost Extensions (using configured manual MTTR baseline) */}
+              <div className="bg-[#111116]/95 border border-[#22222B] rounded-[10px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11.5px] text-zinc-400">
+                <div className="flex flex-wrap items-center gap-4 tabular-nums">
+                  <span>
+                    Downtime Avoided:{" "}
+                    <strong className="text-emerald-400 font-semibold">
+                      {Math.round((data.kpis.downtimeAvoidedSec ?? 0) / 60)}m ({data.kpis.downtimeAvoidedSec ?? 0}s)
+                    </strong>{" "}
+                    <span className="text-zinc-500">
+                      (vs {data.kpis.manualBaselineSec ?? 1800}s manual assumption)
+                    </span>
+                  </span>
+                  <span>
+                    Cost / Incident:{" "}
+                    <strong className="text-[#38BDF8] font-semibold">
+                      ${(data.kpis.costPerIncidentUsd ?? 0).toFixed(5)}
+                    </strong>
+                  </span>
+                </div>
+                <span className="text-[11px] text-zinc-500 tabular-nums">
+                  Auto-healed: {data.kpis.autoHealedCount} · Avg MTTR: {data.kpis.mttrAvgSec}s
+                </span>
+              </div>
+
               {/* Row 2: Response Time Chart + Resource Usage */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
                 <div className="lg:col-span-8">

@@ -182,6 +182,9 @@ export interface KpiMetrics {
   globalUptime: number;
   mttrAvgSec: number;
   autoHealedCount: number;
+  downtimeAvoidedSec?: number;
+  costPerIncidentUsd?: number;
+  manualBaselineSec?: number;
 }
 
 export interface SystemSettings {

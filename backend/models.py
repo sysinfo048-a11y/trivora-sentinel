@@ -207,6 +207,9 @@ class KpiMetrics(BaseModel):
     globalUptime: float
     mttrAvgSec: int
     autoHealedCount: int
+    downtimeAvoidedSec: int = 0
+    costPerIncidentUsd: float = 0.0
+    manualBaselineSec: int = 1800
 
 
 class SystemSettings(BaseModel):

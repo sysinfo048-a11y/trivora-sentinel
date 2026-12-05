@@ -11,8 +11,12 @@ Trivora Sentinel operates as two FastAPI services communicating over HTTP with a
    - **Collector (`backend/collector.py`):** Runs async `GET /api/products` probes + `GET /metrics` fetches every `POLL_SECONDS`, computing real wall-clock probe latency.
    - **Statistical Detector (`backend/detector.py`):** Evaluates recent samples with EWMA and robust MAD z-scores (ignoring self-reported boolean flags).
    - **Ledger (`backend/db.py`):** Persists `samples`, `incidents`, `evidence` (`ev-0001`, ...), and `audit_events` in SQLite (`backend/sentinel.db`).
-   - **Evidence-Bound RCA (`backend/rca.py`):** Sanitizes server logs via `backend/sanitizer.py`, sends indexed `ev-*` evidence records to Gemini (or `REPLAY_MODE=1` / deterministic fallback), validates every cited `ev-*` ID, caps ungrounded diagnoses at `<= 0.5`, and emits ranked candidates.
+   - **Evidence-Bound RCA (`backend/rca.py`):** Sanitizes server logs via `backend/sanitizer.py`, sends indexed `ev-*` evidence records to Adaption Labs (`gemma-4-31b-it` primary) with automatic failover to Gemini (`gemini-3.5-flash-lite`) or `REPLAY_MODE=1` / deterministic fallback, validates every cited `ev-*` ID, caps ungrounded diagnoses at `<= 0.5`, and emits ranked candidates.
    - **Safeguarded Execution & Verification (`backend/executor.py`, `backend/lifecycle.py`, `backend/verifier.py`):** Enforces `SENTINEL_KILL_SWITCH`, risk-based human approval (`medium`/`high` risk), cross-platform `psutil` process restarts, `deploy.json` rollbacks, and 3-pass SLO verification (`/health` 200, `/api/products` > 0 items & `< 800 ms`, memory `< 75%`).
+
+## Cost & Downtime Impact Model (`GET /api/stats` & KPI Strip)
+- **Downtime Avoided (`downtime_avoided_s`)**: Computed across recovered incidents as $\sum \max(0, \text{MANUAL\_MTTR\_BASELINE\_S} - \text{actual\_mttr\_s})$. `MANUAL_MTTR_BASELINE_S` defaults to **1800 seconds (30 minutes)** and is explicitly an **env-configured assumption** representing manual alert triage, log inspection, and rollback turnaround.
+- **Cost Per Incident (`cost_per_incident_usd`)**: Total tracked LLM token spend (`LLM_INPUT_COST_PER_1M` and `LLM_OUTPUT_COST_PER_1M` from response usage metadata, defaulting to low-cost flash rates when unset) divided by total recorded incidents.
 
 ## Cost and impact metrics
 
