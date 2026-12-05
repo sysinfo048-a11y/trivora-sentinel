@@ -1,4 +1,4 @@
-param(
+﻿param(
   [switch]$SkipBuild
 )
 
@@ -30,7 +30,7 @@ $sentinelLog = Join-Path $logDir "sentinel_tunnel.log"
 Remove-Item $storeLog, $sentinelLog -ErrorAction SilentlyContinue
 
 Write-Host "[3/4] Opening Cloudflare HTTPS tunnel for Storefront (:8080)..." -ForegroundColor Yellow
-Start-Process -FilePath $cf -ArgumentList "tunnel", "--url", "http://127.0.0.1:8080", "--no-autoupdate" -RedirectStandardError $storeLog -WindowStyle Minimized
+Start-Process -FilePath $cf -ArgumentList "tunnel", "--url", "http://127.0.0.1:8080", "--protocol", "http2", "--no-autoupdate" -RedirectStandardError $storeLog -WindowStyle Minimized
 
 $storePublic = ""
 for ($i = 0; $i -lt 25; $i++) {
@@ -45,7 +45,7 @@ for ($i = 0; $i -lt 25; $i++) {
 }
 
 Write-Host "[4/4] Opening Cloudflare HTTPS tunnel for Sentinel (:8000)..." -ForegroundColor Yellow
-Start-Process -FilePath $cf -ArgumentList "tunnel", "--url", "http://127.0.0.1:8000", "--no-autoupdate" -RedirectStandardError $sentinelLog -WindowStyle Minimized
+Start-Process -FilePath $cf -ArgumentList "tunnel", "--url", "http://127.0.0.1:8000", "--protocol", "http2", "--no-autoupdate" -RedirectStandardError $sentinelLog -WindowStyle Minimized
 
 $sentinelPublic = ""
 for ($i = 0; $i -lt 25; $i++) {

@@ -2,11 +2,11 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://lindsay-reduces-missouri-casting.trycloudflare.com/api/$1"
+      "destination": "https://barbara-unnecessary-dietary-latitude.trycloudflare.com/api/$1"
     },
     {
       "source": "/health",
-      "destination": "https://lindsay-reduces-missouri-casting.trycloudflare.com/health"
+      "destination": "https://barbara-unnecessary-dietary-latitude.trycloudflare.com/health"
     },
     {
       "source": "/((?!assets/|images/|api/|health).*)",
