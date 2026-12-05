@@ -669,6 +669,11 @@ if DIST.exists():
 
     @app.get("/{path:path}")
     def spa(path: str):
+        clean_path = path.strip("/")
+        if clean_path.startswith("api/") or (
+            settings.demo_mode and clean_path in ("docs", "redoc", "openapi.json")
+        ):
+            raise HTTPException(404, "not found")
         candidate = DIST / path
         if candidate.is_file():
             return FileResponse(candidate)
