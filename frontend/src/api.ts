@@ -7,6 +7,7 @@ const http = axios.create({
 });
 
 export const DEMO_TOKEN_STORAGE_KEY = "sentinel_demo_token";
+export const BASIC_AUTH_STORAGE_KEY = "sentinel_basic_auth";
 
 export function getDemoToken(): string {
   return (
@@ -24,10 +25,26 @@ export function setDemoToken(tok: string): void {
   }
 }
 
+export function getBasicAuth(): string {
+  return sessionStorage.getItem(BASIC_AUTH_STORAGE_KEY) || "";
+}
+
+export function setBasicAuth(user: string, pass: string): void {
+  if (user.trim() && pass) {
+    sessionStorage.setItem(BASIC_AUTH_STORAGE_KEY, btoa(`${user.trim()}:${pass}`));
+  } else {
+    sessionStorage.removeItem(BASIC_AUTH_STORAGE_KEY);
+  }
+}
+
 http.interceptors.request.use((cfg) => {
   const tok = getDemoToken();
   if (tok) {
     cfg.headers["X-Demo-Token"] = tok;
+  }
+  const basic = getBasicAuth();
+  if (basic) {
+    cfg.headers["Authorization"] = `Basic ${basic}`;
   }
   return cfg;
 });

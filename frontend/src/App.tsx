@@ -34,7 +34,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { api, getDemoToken, setDemoToken } from "./api";
+import { api, getBasicAuth, getDemoToken, setBasicAuth, setDemoToken } from "./api";
 import { AiEnginePanel } from "./components/AiEnginePanel";
 import { IncidentDrawer } from "./components/IncidentDrawer";
 import { OutageAlertModal } from "./components/OutageAlertModal";
@@ -124,14 +124,24 @@ export function App() {
   const [replayMode, setReplayMode] = useState<boolean>(false);
   const [demoTokenInput, setDemoTokenInput] = useState<string>("");
   const [showTokenPrompt, setShowTokenPrompt] = useState<boolean>(false);
+  const [needsBasicAuth, setNeedsBasicAuth] = useState<boolean>(false);
+  const [basicUser, setBasicUser] = useState<string>("operator");
+  const [basicPass, setBasicPass] = useState<string>("");
 
   const loadDashboard = useCallback(async () => {
     try {
       const snap = await api.getDashboard();
       setData(snap);
       setLoadError(null);
-    } catch {
-      setLoadError("Unable to reach Sentinel backend yet — retrying automatically...");
+      setNeedsBasicAuth(false);
+    } catch (err: any) {
+      const status = err?.response?.status;
+      if (status === 401 || status === 403) {
+        setNeedsBasicAuth(true);
+        setLoadError(status === 403 ? "Invalid operator credentials." : "Operator authentication required.");
+      } else {
+        setLoadError("Unable to reach Sentinel backend yet — retrying automatically...");
+      }
     } finally {
       setLoading(false);
     }
@@ -368,19 +378,88 @@ export function App() {
   if (loading || !data) {
     return (
       <div className="min-h-screen bg-[#09090B] flex flex-col items-center justify-center gap-3 p-6 text-center text-zinc-400 text-sm">
-        <div className="w-8 h-8 rounded-full border-2 border-[#E85D2A] border-t-transparent animate-spin" />
-        <div>Connecting Project Sentinel to live Nuvé. telemetry...</div>
-        {loadError && (
-          <div className="space-y-2">
-            <div className="text-xs text-amber-400">{loadError}</div>
+        {needsBasicAuth ? (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBasicAuth(basicUser, basicPass);
+              if (demoTokenInput.trim()) setDemoToken(demoTokenInput.trim());
+              setLoading(true);
+              await loadDashboard();
+              api
+                .getConfig()
+                .then((cfg) => {
+                  if (cfg.storeUrl) setStoreUrl(cfg.storeUrl);
+                  setKillSwitch(Boolean(cfg.killSwitch));
+                  setReplayMode(Boolean(cfg.replayMode));
+                  if (cfg.demoAuthRequired && !getDemoToken()) setShowTokenPrompt(true);
+                })
+                .catch(() => {});
+            }}
+            className="w-full max-w-sm bg-[#111114] border border-[#24242D] rounded-[12px] p-6 text-left space-y-3 shadow-2xl"
+          >
+            <div className="text-[15px] font-semibold text-white">Trivora Sentinel Sign-In</div>
+            <p className="text-[12px] text-zinc-400">
+              Enter your Render operator credentials (<code className="text-zinc-300">DASH_USER</code> / <code className="text-zinc-300">DASH_PASS</code>).
+            </p>
+            {loadError && <div className="text-[11.5px] text-amber-400">{loadError}</div>}
+            <div className="space-y-1">
+              <label className="text-[11px] text-zinc-400">Username</label>
+              <input
+                type="text"
+                value={basicUser}
+                onChange={(e) => setBasicUser(e.target.value)}
+                required
+                className="w-full h-9 px-3 rounded-md bg-[#0A0A0D] border border-[#25252E] text-xs text-white focus:outline-none focus:border-[#E85D2A]"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] text-zinc-400">Password (DASH_PASS)</label>
+              <input
+                type="password"
+                value={basicPass}
+                onChange={(e) => setBasicPass(e.target.value)}
+                required
+                className="w-full h-9 px-3 rounded-md bg-[#0A0A0D] border border-[#25252E] text-xs text-white focus:outline-none focus:border-[#E85D2A]"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] text-zinc-400">Control Token (DEMO_TOKEN, optional)</label>
+              <input
+                type="password"
+                value={demoTokenInput}
+                onChange={(e) => setDemoTokenInput(e.target.value)}
+                placeholder="For incident trigger / remediate actions"
+                className="w-full h-9 px-3 rounded-md bg-[#0A0A0D] border border-[#25252E] text-xs text-white focus:outline-none focus:border-[#E85D2A]"
+              />
+            </div>
             <button
-              type="button"
-              onClick={loadDashboard}
-              className="px-3.5 py-1.5 rounded-md bg-[#181820] hover:bg-[#22222C] border border-[#2C2C38] text-xs text-zinc-200 cursor-pointer"
+              type="submit"
+              className="w-full py-2 rounded-md bg-[#E85D2A] hover:bg-[#d65020] text-white text-xs font-semibold cursor-pointer"
             >
-              Retry Now
+              Sign In to Control Plane
             </button>
-          </div>
+            {getBasicAuth() && (
+              <div className="text-[10.5px] text-zinc-500 text-center">Stored credentials updated on submit</div>
+            )}
+          </form>
+        ) : (
+          <>
+            <div className="w-8 h-8 rounded-full border-2 border-[#E85D2A] border-t-transparent animate-spin" />
+            <div>Connecting Project Sentinel to live Nuvé. telemetry...</div>
+            {loadError && (
+              <div className="space-y-2">
+                <div className="text-xs text-amber-400">{loadError}</div>
+                <button
+                  type="button"
+                  onClick={loadDashboard}
+                  className="px-3.5 py-1.5 rounded-md bg-[#181820] hover:bg-[#22222C] border border-[#2C2C38] text-xs text-zinc-200 cursor-pointer"
+                >
+                  Retry Now
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
     );
