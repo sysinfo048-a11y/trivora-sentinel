@@ -1262,8 +1262,8 @@ export function App() {
           )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-[21px] font-bold tracking-tight text-white">
-                Trivora Sentinel <span className="text-[#F97316]">· Live Control Room</span>
+              <h1 className="font-display text-[22px] font-bold tracking-tight text-white">
+                Trivora Sentinel <span className="gradient-flow-text">· Live Control Room</span>
               </h1>
               <p className="text-[12.5px] text-slate-300 mt-0.5">
                 Watches the <strong className="text-white">Nuvé. Store</strong> every second · Global Uptime{" "}

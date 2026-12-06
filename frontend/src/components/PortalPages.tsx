@@ -52,7 +52,7 @@ const PortalTopBar: React.FC<SharedNavProps> = ({
   onEnterControlRoom,
   activeView,
 }) => (
-  <header className="sticky top-0 z-30 glass-topbar px-4 sm:px-8 h-[60px] flex items-center justify-between gap-3">
+  <header className="sticky top-0 z-30 w-full glass-topbar px-4 sm:px-8 h-[62px] flex items-center justify-between gap-3 transition-all duration-300">
     <button
       type="button"
       onClick={onGoHome}
@@ -172,24 +172,24 @@ export const HomePortalPage: React.FC<Omit<SharedNavProps, "activeView">> = (pro
   const cpu = liveSrv?.cpu ?? data?.kpis?.avgCpuLoad ?? 0;
 
   return (
-    <div className="relative z-10 min-h-screen flex flex-col">
+    <div className="relative z-10 w-full flex-1 min-w-0 min-h-screen flex flex-col">
       <PortalTopBar {...props} activeView="home" />
 
-      <main className="flex-1 w-full max-w-[1260px] mx-auto px-4 sm:px-8 py-8 sm:py-12 space-y-10 animate-view-enter">
+      <main className="flex-1 w-full max-w-[1380px] mx-auto px-4 sm:px-8 lg:px-10 py-8 sm:py-12 space-y-10 animate-view-enter">
         {/* Hero Split */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
-          <div className="lg:col-span-7 space-y-5">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-7 space-y-5 animate-float-reveal">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-400/15 border border-emerald-400/35 text-[11px] font-semibold text-emerald-300">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
               <span>LIVE MONITORING · 1.5s POLLING · {modelName.toUpperCase()}</span>
             </div>
 
-            <h1 className="text-[34px] sm:text-[48px] font-extrabold tracking-tight leading-[1.08] text-white">
+            <h1 className="font-display text-[36px] sm:text-[52px] font-bold tracking-tight leading-[1.06] text-white">
               Autonomous Website Doctor.{" "}
-              <span className="ui-accent-text block mt-1">Detect. Diagnose. Recover.</span>
+              <span className="gradient-flow-text block mt-1.5">Detect. Diagnose. Recover.</span>
             </h1>
 
-            <p className="text-[14.5px] sm:text-[16px] text-slate-200 leading-relaxed max-w-[600px]">
+            <p className="text-[14.5px] sm:text-[16px] text-slate-200 leading-relaxed max-w-[620px]">
               Trivora Sentinel continuously probes your live{" "}
               <strong className="text-white">Nuvé. Storefront</strong>, catches hidden slowdowns and
               memory leaks using <strong className="text-white">EWMA &amp; MAD statistics</strong>,
@@ -201,7 +201,7 @@ export const HomePortalPage: React.FC<Omit<SharedNavProps, "activeView">> = (pro
               <button
                 type="button"
                 onClick={onEnterControlRoom}
-                className="btn-solid-cta px-5 py-3 rounded-xl bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:brightness-110 text-white text-[13.5px] font-bold flex items-center gap-2 cursor-pointer transition-all"
+                className="btn-solid-cta btn-shine-wrap px-5 py-3 rounded-xl bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:brightness-110 hover:-translate-y-0.5 text-white text-[13.5px] font-bold flex items-center gap-2 cursor-pointer transition-all duration-300"
               >
                 <Play className="w-4 h-4 fill-white" />
                 <span>Launch Live Control Room</span>
@@ -211,7 +211,7 @@ export const HomePortalPage: React.FC<Omit<SharedNavProps, "activeView">> = (pro
               <button
                 type="button"
                 onClick={onGoLogin}
-                className="px-5 py-3 rounded-xl glass-card glass-card-hover text-[13.5px] font-semibold text-white flex items-center gap-2 cursor-pointer"
+                className="px-5 py-3 rounded-xl glass-card glass-card-hover card-lift-hover text-[13.5px] font-semibold text-white flex items-center gap-2 cursor-pointer"
               >
                 <Lock className="w-4 h-4 ui-accent-text" />
                 <span>Operator Sign In</span>
@@ -221,7 +221,7 @@ export const HomePortalPage: React.FC<Omit<SharedNavProps, "activeView">> = (pro
                 href="/control"
                 target="_blank"
                 rel="noreferrer"
-                className="px-4 py-3 rounded-xl bg-white/10 hover:bg-white/18 border border-white/20 text-[13px] font-semibold text-white flex items-center gap-1.5 transition-all"
+                className="px-4 py-3 rounded-xl bg-white/10 hover:bg-white/18 hover:-translate-y-0.5 border border-white/20 text-[13px] font-semibold text-white flex items-center gap-1.5 transition-all duration-300"
               >
                 <Sliders className="w-4 h-4 ui-accent-text" />
                 <span>CPU &amp; Speed Sliders</span>
@@ -245,15 +245,15 @@ export const HomePortalPage: React.FC<Omit<SharedNavProps, "activeView">> = (pro
           </div>
 
           {/* Right Live Telemetry Preview Card */}
-          <div className="lg:col-span-5">
-            <div className="glass-card rounded-[16px] p-5 space-y-4 shadow-2xl">
+          <div className="lg:col-span-5 animate-float-reveal" style={{ animationDelay: "120ms" }}>
+            <div className="glass-card card-lift-hover rounded-[16px] p-5 space-y-4 shadow-2xl">
               <div className="flex items-center justify-between border-b border-white/15 pb-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-sky-400/20 border border-sky-400/40 flex items-center justify-center">
+                  <div className="relative w-8 h-8 rounded-lg bg-sky-400/20 border border-sky-400/40 flex items-center justify-center">
                     <Activity className="w-4 h-4 text-sky-300 animate-pulse" />
                   </div>
                   <div>
-                    <div className="text-[13px] font-bold text-white">Live Storefront Pulse</div>
+                    <div className="text-[13px] font-bold text-white font-display">Live Storefront Pulse</div>
                     <div className="text-[10.5px] font-mono text-slate-400">
                       nuve-store-01 · {data ? "Streaming 1.5s" : "Connecting..."}
                     </div>
@@ -273,28 +273,31 @@ export const HomePortalPage: React.FC<Omit<SharedNavProps, "activeView">> = (pro
               <div className="grid grid-cols-3 gap-2.5">
                 <div className="glass-inset rounded-xl p-3">
                   <div className="text-[10px] font-mono text-slate-400">PAGE SPEED</div>
-                  <div className="text-[20px] font-bold text-white tabular-nums mt-1">
+                  <div className="text-[20px] font-bold text-white tabular-nums mt-1 font-display">
                     {liveSrv ? `${latency}ms` : "—"}
                   </div>
                 </div>
                 <div className="glass-inset rounded-xl p-3">
                   <div className="text-[10px] font-mono text-slate-400">CPU LOAD</div>
-                  <div className="text-[20px] font-bold ui-accent-text tabular-nums mt-1">
+                  <div className="text-[20px] font-bold ui-accent-text tabular-nums mt-1 font-display">
                     {liveSrv ? `${cpu}%` : "—"}
                   </div>
                 </div>
                 <div className="glass-inset rounded-xl p-3">
                   <div className="text-[10px] font-mono text-slate-400">MEMORY</div>
-                  <div className="text-[20px] font-bold text-sky-300 tabular-nums mt-1">
+                  <div className="text-[20px] font-bold text-sky-300 tabular-nums mt-1 font-display">
                     {liveSrv ? `${mem}%` : "—"}
                   </div>
                 </div>
               </div>
 
-              <div className="glass-inset rounded-xl p-3.5 space-y-2">
+              <div className="glass-inset rounded-xl p-3.5 space-y-2.5 relative overflow-hidden">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="font-semibold text-white">Closed Self-Healing Pipeline</span>
-                  <span className="font-mono text-emerald-300 text-[10px]">ARMED</span>
+                  <span className="font-mono text-emerald-300 text-[10px]">● ARMED</span>
+                </div>
+                <div className="relative h-1 rounded-full bg-white/10 overflow-hidden">
+                  <span className="signal-packet absolute top-0 h-full w-10 rounded-full bg-gradient-to-r from-transparent via-emerald-400 to-transparent" />
                 </div>
                 <div className="grid grid-cols-5 gap-1.5 text-center text-[10px] font-mono">
                   {["1. Probe", "2. EWMA", "3. Gemma 4", "4. Approve", "5. Verify"].map((step) => (
@@ -358,19 +361,26 @@ export const HomePortalPage: React.FC<Omit<SharedNavProps, "activeView">> = (pro
               title: "Human Gate & 3x Verify",
               desc: "Executes only 4 allowlisted actions with a Kill Switch, detects failed Step 1 fixes, and verifies 3 consecutive checks.",
             },
-          ].map((card) => (
-            <div key={card.title} className="glass-card glass-card-hover rounded-[13px] p-4 space-y-2.5">
+          ].map((card, idx) => (
+            <div
+              key={card.title}
+              className="glass-card glass-card-hover card-lift-hover animate-float-reveal rounded-[14px] p-4 space-y-2.5"
+              style={{ animationDelay: `${160 + idx * 70}ms` }}
+            >
               <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center">
                 {card.icon}
               </div>
-              <h3 className="text-[14px] font-bold text-white">{card.title}</h3>
+              <h3 className="font-display text-[14.5px] font-bold text-white">{card.title}</h3>
               <p className="text-[12px] text-slate-300 leading-relaxed">{card.desc}</p>
             </div>
           ))}
         </section>
 
         {/* Team Phoenix Footer Strip */}
-        <section className="glass-card rounded-[13px] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <section
+          className="glass-card animate-float-reveal rounded-[14px] px-5 py-4 flex flex-wrap items-center justify-between gap-3"
+          style={{ animationDelay: "420ms" }}
+        >
           <div className="flex flex-wrap items-center gap-3 text-[12px]">
             <span className="px-2.5 py-1 rounded-full bg-white/12 border border-white/20 font-mono font-bold ui-accent-text">
               TEAM PHOENIX
@@ -438,13 +448,13 @@ export const OperatorLoginPage: React.FC<LoginProps> = ({
   };
 
   return (
-    <div className="relative z-10 min-h-screen flex flex-col">
+    <div className="relative z-10 w-full flex-1 min-w-0 min-h-screen flex flex-col">
       <PortalTopBar {...navProps} activeView="login" />
 
-      <main className="flex-1 w-full max-w-[1060px] mx-auto px-4 sm:px-8 py-8 sm:py-12 flex items-center justify-center animate-view-enter">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      <main className="flex-1 w-full max-w-[1160px] mx-auto px-4 sm:px-8 py-8 sm:py-12 flex items-center justify-center animate-view-enter">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch">
           {/* Left Security Briefing Card */}
-          <div className="lg:col-span-5 glass-card rounded-[16px] p-6 flex flex-col justify-between gap-6">
+          <div className="lg:col-span-5 glass-card card-lift-hover animate-float-reveal rounded-[16px] p-6 sm:p-7 flex flex-col justify-between gap-6">
             <div className="space-y-4">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/20 text-[10.5px] font-mono font-bold ui-accent-text">
                 <ShieldCheck className="w-3.5 h-3.5" />
@@ -498,7 +508,8 @@ export const OperatorLoginPage: React.FC<LoginProps> = ({
           {/* Right Glass Sign-In Form */}
           <form
             onSubmit={handleSubmit}
-            className="lg:col-span-7 glass-card rounded-[16px] p-6 sm:p-8 flex flex-col justify-between gap-5 shadow-2xl"
+            className="lg:col-span-7 glass-card card-lift-hover animate-float-reveal rounded-[16px] p-6 sm:p-8 flex flex-col justify-between gap-5 shadow-2xl"
+            style={{ animationDelay: "100ms" }}
           >
             <div className="space-y-4">
               <div>
@@ -572,7 +583,7 @@ export const OperatorLoginPage: React.FC<LoginProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="btn-solid-cta w-full h-11 rounded-xl bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:brightness-110 text-white text-[13.5px] font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-all"
+                className="btn-solid-cta btn-shine-wrap w-full h-11 rounded-xl bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:brightness-110 hover:-translate-y-0.5 text-white text-[13.5px] font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-all duration-300"
               >
                 <Lock className="w-4 h-4" />
                 <span>{submitting ? "Signing In..." : "Sign In to Control Plane"}</span>
