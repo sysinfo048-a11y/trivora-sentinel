@@ -5,7 +5,7 @@
 - Shallow auto-restart tools mask config regressions (`deploy.json`), cite unverified guesses, and execute unapproved production changes without verifying recovery.
 
 ## Slide 2 — Live Demo: Nuvé Marketplace + Trivora Sentinel Control Plane
-- Live e-commerce storefront (`:8080`, `https://nuve-storefront-live.vercel.app`) paired with the Trivora Sentinel control plane (`:8000`, `https://trivora-sentinel-live.vercel.app`).
+- Live e-commerce storefront (`https://nuve-store-sucj.onrender.com`) paired with the Trivora Sentinel portal (`https://trivora-sentinel.onrender.com`, `/login`, `/dashboard`, `/control`).
 - Real OS telemetry (`psutil` RSS, CPU%, disk, request latency p95) alongside full catalog, cart/checkout, customer accounts, and 6-stage order tracking.
 
 ## Slide 3 — Architecture: Two-Service Control Plane & SQLite Ledger
