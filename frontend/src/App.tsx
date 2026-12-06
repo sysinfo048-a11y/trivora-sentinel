@@ -2386,7 +2386,7 @@ export function App() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="fixed top-[58px] right-4 sm:right-24 w-[290px] rounded-[13px] glass-card p-3 shadow-[0_18px_48px_rgba(0,0,0,0.45)] space-y-2.5 animate-view-enter"
+            className="fixed top-[58px] right-4 sm:right-24 w-[290px] rounded-[13px] bg-[#111526]/95 backdrop-blur-2xl border border-white/25 p-3 shadow-[0_18px_48px_rgba(0,0,0,0.55)] space-y-2.5 animate-view-enter"
           >
             <div className="flex items-center justify-between border-b border-white/15 pb-2">
               <div>
