@@ -236,6 +236,11 @@ html.light-mode .text-zinc-100:not(.btn-solid-cta *) {
   color: #0f172a !important;
 }
 
+html.light-mode [class*="from-[#E85D2A]"],
+html.light-mode [class*="from-[#E85D2A]"] * {
+  color: #ffffff !important;
+}
+
 html.light-mode .text-slate-200,
 html.light-mode [class*="text-slate-200"],
 html.light-mode .text-zinc-200,
@@ -317,20 +322,41 @@ html.light-mode [class*="bg-white/"] {
 
 html.light-mode [class*="bg-slate-900"],
 html.light-mode [class*="bg-slate-950"],
-html.light-mode [class*="bg-[#191E1B]"],
-html.light-mode [class*="bg-[#141419]"] {
+html.light-mode [class*="bg-[#0"],
+html.light-mode [class*="bg-[#1"],
+html.light-mode [class*="bg-[#20"],
+html.light-mode [class*="bg-[#22"],
+html.light-mode [class*="bg-[#24"],
+html.light-mode [class*="bg-[#26"],
+html.light-mode [class*="bg-[#27"],
+html.light-mode [class*="bg-[#28"],
+html.light-mode [class*="bg-[#29"],
+html.light-mode [class*="bg-[#2A"],
+html.light-mode [class*="bg-[#2B"],
+html.light-mode [class*="bg-[#31"],
+html.light-mode [class*="bg-[#3A"] {
   background-color: rgba(255, 255, 255, 0.94) !important;
-  border-color: rgba(15, 23, 42, 0.16) !important;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08) !important;
 }
 
 html.light-mode [class*="bg-[#22222C]"] {
   background-color: rgba(15, 23, 42, 0.10) !important;
+  box-shadow: none !important;
 }
 
 html.light-mode [class*="bg-[#24120D]"] {
   background-color: rgba(232, 93, 42, 0.14) !important;
   color: #c2410c !important;
+  box-shadow: none !important;
+}
+
+html.light-mode [class*="border-[#2"] {
+  border-color: rgba(15, 23, 42, 0.14) !important;
+}
+
+html.light-mode [class*="bg-black/"] {
+  background-color: rgba(15, 23, 42, 0.25) !important;
 }
 
 html.light-mode [class*="border-white/"] {

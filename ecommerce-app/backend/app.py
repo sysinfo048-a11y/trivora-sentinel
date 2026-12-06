@@ -200,6 +200,8 @@ class StoreRuntime:
         self.manual_mem_buf: bytearray | None = None
         self.manual_latency_ms = 0
         self.auto_fault_enabled = AUTO_FAULT
+        self._last_cpu_sample_ts = 0.0
+        self._last_real_cpu = 0.0
         self._cpu_stop = False
         self._cpu_thread = threading.Thread(target=self._cpu_worker_loop, daemon=True)
         self._cpu_thread.start()
@@ -336,7 +338,13 @@ class StoreRuntime:
     def metrics(self) -> dict:
         rss_mb = round(_PROC.memory_info().rss / (1024 * 1024), 1)
         mem_pct = round(min(99.5, max((rss_mb / MEM_LIMIT_MB) * 100.0, self.manual_mem_pct)), 1)
-        real_cpu = min(100.0, _PROC.cpu_percent(interval=None))
+        now_cpu_ts = time.monotonic()
+        if now_cpu_ts - self._last_cpu_sample_ts >= 1.2:
+            raw_pct = _PROC.cpu_percent(interval=None)
+            cores = max(1, psutil.cpu_count() or 1)
+            self._last_real_cpu = min(100.0, raw_pct / cores)
+            self._last_cpu_sample_ts = now_cpu_ts
+        real_cpu = self._last_real_cpu
         cpu_pct = round(min(100.0, max(real_cpu, self.cpu_target_pct if self.cpu_target_pct > 0 else 0.0)), 1)
         disk_pct = round(psutil.disk_usage(str(BASE_DIR)).percent, 1)
         deploy = load_deploy()
