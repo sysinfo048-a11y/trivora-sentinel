@@ -24,7 +24,7 @@ const SegmentedBar: React.FC<{
   const filledCount = Math.round((clamped / 100) * SEGMENTS);
   const isCritVal = clamped >= critAt;
   const isWarnVal = !isCritVal && clamped >= warnAt;
-  const toneColor = isCritVal ? "text-red-400" : isWarnVal ? "text-amber-300" : "text-[#E85D2A]";
+  const toneColor = isCritVal ? "text-red-400" : isWarnVal ? "text-amber-300" : "ui-accent-text";
 
   return (
     <div className="space-y-1.5 group">
@@ -50,7 +50,7 @@ const SegmentedBar: React.FC<{
           const isHead = isFilled && i === filledCount - 1;
           const isCrit = isFilled && i >= Math.floor(SEGMENTS * (critAt / 100));
           const isWarn = isFilled && !isCrit && i >= Math.floor(SEGMENTS * (warnAt / 100));
-          const fillHex = isCrit ? "#EF4444" : isWarn ? "#F59E0B" : "#E85D2A";
+          const fillHex = isCrit ? "#EF4444" : isWarn ? "#F59E0B" : "var(--ui-accent, #E85D2A)";
 
           return (
             <div
@@ -61,8 +61,8 @@ const SegmentedBar: React.FC<{
               style={
                 isFilled
                   ? {
-                      backgroundColor: fillHex,
-                      boxShadow: isHead ? `0 0 8px ${fillHex}` : undefined,
+                      background: fillHex,
+                      boxShadow: isHead ? `0 0 8px rgba(var(--ui-accent-rgb, 232,93,42), 0.7)` : undefined,
                       opacity: isHead ? 1 : 0.9,
                     }
                   : undefined

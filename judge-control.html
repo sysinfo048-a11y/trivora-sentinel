@@ -26,6 +26,7 @@
       transition: background 0.5s ease;
     }
     body.theme-velvet {
+      --accent: #e85d2a; --accent-2: #f97316;
       background-color: #0d1322;
       background-image:
         radial-gradient(95% 55% at 15% -5%, rgba(56, 189, 248, 0.18) 0%, transparent 60%),
@@ -33,25 +34,52 @@
         linear-gradient(145deg, #0b101d 0%, #111a2e 50%, #0d1426 100%);
     }
     body.theme-cosmos {
-      background-color: #100f24;
+      --accent: #8b5cf6; --accent-2: #c084fc;
+      background-color: #0e0a24;
       background-image:
-        radial-gradient(95% 55% at 85% -5%, rgba(139, 92, 246, 0.20) 0%, transparent 60%),
-        radial-gradient(75% 50% at 10% 98%, rgba(56, 189, 248, 0.14) 0%, transparent 58%),
-        linear-gradient(145deg, #0d0c1d 0%, #171534 50%, #101229 100%);
+        radial-gradient(95% 55% at 85% -5%, rgba(168, 85, 247, 0.28) 0%, transparent 60%),
+        radial-gradient(75% 50% at 10% 98%, rgba(0, 240, 255, 0.16) 0%, transparent 58%),
+        linear-gradient(145deg, #0b0720 0%, #18123b 50%, #0e102b 100%);
     }
     body.theme-oceanic {
-      background-color: #0a1922;
+      --accent: #059669; --accent-2: #2dd4bf;
+      background-color: #061816;
       background-image:
-        radial-gradient(95% 55% at 18% -5%, rgba(20, 184, 166, 0.18) 0%, transparent 60%),
-        radial-gradient(75% 50% at 90% 100%, rgba(56, 189, 248, 0.14) 0%, transparent 58%),
-        linear-gradient(145deg, #08151d 0%, #0f2430 50%, #0b1b2b 100%);
+        radial-gradient(95% 55% at 18% -5%, rgba(16, 185, 129, 0.25) 0%, transparent 60%),
+        radial-gradient(75% 50% at 90% 100%, rgba(45, 212, 191, 0.18) 0%, transparent 58%),
+        linear-gradient(145deg, #051412 0%, #0a2926 50%, #071e26 100%);
     }
     body.theme-obsidian {
-      background-color: #16101c;
+      --accent: #e11d48; --accent-2: #fb7185;
+      background-color: #180914;
       background-image:
-        radial-gradient(95% 55% at 82% -5%, rgba(244, 63, 94, 0.16) 0%, transparent 60%),
-        radial-gradient(75% 50% at 12% 98%, rgba(245, 158, 11, 0.14) 0%, transparent 58%),
-        linear-gradient(145deg, #110c17 0%, #1f1426 50%, #151020 100%);
+        radial-gradient(95% 55% at 82% -5%, rgba(244, 63, 94, 0.26) 0%, transparent 60%),
+        radial-gradient(75% 50% at 12% 98%, rgba(251, 146, 60, 0.16) 0%, transparent 58%),
+        linear-gradient(145deg, #130711 0%, #261020 50%, #190c1c 100%);
+    }
+    body.theme-azure {
+      --accent: #2563eb; --accent-2: #38bdf8;
+      background-color: #061228;
+      background-image:
+        radial-gradient(95% 55% at 20% -5%, rgba(37, 99, 235, 0.28) 0%, transparent 60%),
+        radial-gradient(75% 50% at 88% 98%, rgba(0, 240, 255, 0.18) 0%, transparent 58%),
+        linear-gradient(145deg, #040d1e 0%, #0b2247 50%, #071734 100%);
+    }
+    body.theme-solar {
+      --accent: #d97706; --accent-2: #fbbf24;
+      background-color: #141008;
+      background-image:
+        radial-gradient(95% 55% at 80% -5%, rgba(245, 158, 11, 0.24) 0%, transparent 60%),
+        radial-gradient(75% 50% at 15% 98%, rgba(234, 179, 8, 0.16) 0%, transparent 58%),
+        linear-gradient(145deg, #100c06 0%, #241b0c 50%, #171209 100%);
+    }
+    body.theme-arctic {
+      --accent: #0891b2; --accent-2: #22d3ee;
+      background-color: #071722;
+      background-image:
+        radial-gradient(95% 55% at 14% -5%, rgba(34, 211, 238, 0.24) 0%, transparent 60%),
+        radial-gradient(75% 50% at 90% 98%, rgba(52, 211, 153, 0.16) 0%, transparent 58%),
+        linear-gradient(145deg, #05111a 0%, #0d2738 50%, #081a27 100%);
     }
     .grid-bg {
       position: fixed;
@@ -481,9 +509,12 @@
     const LOCAL_URL = "http://127.0.0.1:8000";
     const THEMES = [
       { id: "velvet", label: "Carbon Sky" },
-      { id: "cosmos", label: "Indigo Studio" },
-      { id: "oceanic", label: "Teal Studio" },
-      { id: "obsidian", label: "Crimson Forge" },
+      { id: "cosmos", label: "Cyber Violet" },
+      { id: "oceanic", label: "Emerald Matrix" },
+      { id: "obsidian", label: "Crimson Pulse" },
+      { id: "azure", label: "Electric Azure" },
+      { id: "solar", label: "Solaris Gold" },
+      { id: "arctic", label: "Aurora Mint" },
     ];
 
     const sentinelInput = document.getElementById("sentinelUrl");

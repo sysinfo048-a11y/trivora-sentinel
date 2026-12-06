@@ -125,24 +125,32 @@ export function App() {
     setColorMode((m) => (m === "dark" ? "light" : "dark"));
   };
 
-  const [bgTheme, setBgTheme] = useState<"velvet" | "cosmos" | "oceanic" | "obsidian">(() => {
+  type UiThemeId = "velvet" | "cosmos" | "oceanic" | "obsidian" | "azure" | "solar" | "arctic";
+  const UI_THEMES: { id: UiThemeId; label: string; dot: string; tag: string }[] = [
+    { id: "velvet", label: "Carbon Sky", dot: "from-blue-400 to-orange-500", tag: "Ember & Navy" },
+    { id: "cosmos", label: "Cyber Violet", dot: "from-violet-500 to-cyan-400", tag: "Neon Purple" },
+    { id: "oceanic", label: "Emerald Matrix", dot: "from-emerald-400 to-teal-300", tag: "Matrix Mint" },
+    { id: "obsidian", label: "Crimson Pulse", dot: "from-rose-500 to-amber-400", tag: "Rose & Amber" },
+    { id: "azure", label: "Electric Azure", dot: "from-blue-600 to-cyan-300", tag: "Sapphire Cyan" },
+    { id: "solar", label: "Solaris Gold", dot: "from-amber-500 to-yellow-300", tag: "Amber Gold" },
+    { id: "arctic", label: "Aurora Mint", dot: "from-cyan-400 to-emerald-400", tag: "Ice Cyan" },
+  ];
+
+  const [bgTheme, setBgTheme] = useState<UiThemeId>(() => {
     const saved = localStorage.getItem("sentinel_bg_theme");
-    return saved === "cosmos" || saved === "oceanic" || saved === "obsidian" ? saved : "velvet";
+    return (UI_THEMES.some((t) => t.id === saved) ? saved : "velvet") as UiThemeId;
   });
+  const [showThemeMenu, setShowThemeMenu] = useState<boolean>(false);
+
+  const selectTheme = (id: UiThemeId) => {
+    setBgTheme(id);
+    localStorage.setItem("sentinel_bg_theme", id);
+  };
 
   const cycleTheme = () => {
-    setBgTheme((prev) => {
-      const next =
-        prev === "velvet"
-          ? "cosmos"
-          : prev === "cosmos"
-          ? "oceanic"
-          : prev === "oceanic"
-          ? "obsidian"
-          : "velvet";
-      localStorage.setItem("sentinel_bg_theme", next);
-      return next;
-    });
+    const idx = UI_THEMES.findIndex((t) => t.id === bgTheme);
+    const next = UI_THEMES[(idx + 1) % UI_THEMES.length].id;
+    selectTheme(next);
   };
 
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -772,14 +780,8 @@ export function App() {
     );
   }
 
-  const themeClass =
-    bgTheme === "cosmos"
-      ? "theme-cosmos"
-      : bgTheme === "oceanic"
-      ? "theme-oceanic"
-      : bgTheme === "obsidian"
-      ? "theme-obsidian"
-      : "theme-velvet";
+  const themeClass = `theme-${bgTheme}`;
+  const currentThemeObj = UI_THEMES.find((t) => t.id === bgTheme) ?? UI_THEMES[0];
 
   return (
     <div className={`relative min-h-screen ${themeClass} text-white flex overflow-x-hidden transition-colors duration-700`}>
@@ -789,22 +791,34 @@ export function App() {
         <div
           className={`animate-aura-drift absolute -top-40 left-[12%] w-[620px] h-[340px] rounded-full blur-[130px] ${
             bgTheme === "cosmos"
-              ? "bg-violet-500/22"
+              ? "bg-violet-500/24"
               : bgTheme === "oceanic"
-              ? "bg-cyan-400/20"
+              ? "bg-emerald-400/22"
               : bgTheme === "obsidian"
-              ? "bg-rose-500/18"
+              ? "bg-rose-500/22"
+              : bgTheme === "azure"
+              ? "bg-blue-500/26"
+              : bgTheme === "solar"
+              ? "bg-amber-400/22"
+              : bgTheme === "arctic"
+              ? "bg-cyan-400/24"
               : "bg-blue-500/22"
           }`}
         />
         <div
           className={`animate-aura-drift absolute -bottom-44 right-[8%] w-[560px] h-[320px] rounded-full blur-[140px] ${
             bgTheme === "cosmos"
-              ? "bg-sky-400/16"
+              ? "bg-cyan-400/18"
               : bgTheme === "oceanic"
-              ? "bg-emerald-400/18"
+              ? "bg-teal-400/18"
               : bgTheme === "obsidian"
-              ? "bg-amber-400/16"
+              ? "bg-amber-400/18"
+              : bgTheme === "azure"
+              ? "bg-sky-400/20"
+              : bgTheme === "solar"
+              ? "bg-yellow-400/18"
+              : bgTheme === "arctic"
+              ? "bg-emerald-400/20"
               : "bg-orange-400/16"
           }`}
           style={{ animationDelay: "-8s" }}
@@ -1093,30 +1107,13 @@ export function App() {
 
             <button
               type="button"
-              onClick={cycleTheme}
-              title="Switch transparent glass background color theme"
+              onClick={() => setShowThemeMenu((v) => !v)}
+              title="Open Full UI Color & Theme Studio (7 Themes)"
               className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/12 hover:bg-white/20 border border-white/25 text-[11px] font-semibold text-white transition-all cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.2)]"
             >
-              <span
-                className={`w-2.5 h-2.5 rounded-full ${
-                  bgTheme === "cosmos"
-                    ? "bg-gradient-to-r from-violet-400 to-sky-400"
-                    : bgTheme === "oceanic"
-                    ? "bg-gradient-to-r from-cyan-400 to-emerald-400"
-                    : bgTheme === "obsidian"
-                    ? "bg-gradient-to-r from-rose-400 to-amber-400"
-                    : "bg-gradient-to-r from-blue-400 to-orange-400"
-                }`}
-              />
-              <span>
-                {bgTheme === "cosmos"
-                  ? "Indigo Studio"
-                  : bgTheme === "oceanic"
-                  ? "Teal Studio"
-                  : bgTheme === "obsidian"
-                  ? "Crimson Forge"
-                  : "Carbon Sky"}
-              </span>
+              <span className={`w-2.5 h-2.5 rounded-full bg-gradient-to-r ${currentThemeObj.dot}`} />
+              <span>{currentThemeObj.label}</span>
+              <ChevronDown className="w-3 h-3 opacity-80" />
             </button>
 
             <a
@@ -2379,6 +2376,73 @@ export function App() {
           >
             ✕
           </button>
+        </div>
+      )}
+
+      {showThemeMenu && (
+        <div
+          className="fixed inset-0 z-50"
+          onClick={() => setShowThemeMenu(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="fixed top-[58px] right-4 sm:right-24 w-[290px] rounded-[13px] glass-card p-3 shadow-[0_18px_48px_rgba(0,0,0,0.45)] space-y-2.5 animate-view-enter"
+          >
+            <div className="flex items-center justify-between border-b border-white/15 pb-2">
+              <div>
+                <div className="text-[12px] font-bold text-white">Full UI Theme Studio</div>
+                <div className="text-[10.5px] text-slate-300">Changes cards, glow, buttons &amp; backdrop</div>
+              </div>
+              <button
+                type="button"
+                onClick={cycleTheme}
+                className="px-2 py-1 rounded-md bg-white/12 hover:bg-white/20 border border-white/20 text-[10.5px] font-semibold text-white cursor-pointer"
+              >
+                Next ↻
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-1.5">
+              {UI_THEMES.map((t) => {
+                const active = t.id === bgTheme;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      selectTheme(t.id);
+                    }}
+                    className={`w-full px-2.5 py-2 rounded-[9px] border flex items-center justify-between text-left transition-all cursor-pointer ${
+                      active
+                        ? "bg-white/15 border-white/35 text-white shadow-sm"
+                        : "bg-white/[0.04] hover:bg-white/[0.10] border-transparent text-slate-200"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className={`w-4 h-4 rounded-full bg-gradient-to-tr ${t.dot} ring-2 ring-white/25`} />
+                      <div>
+                        <div className="text-[11.5px] font-semibold leading-tight">{t.label}</div>
+                        <div className="text-[10px] text-slate-400">{t.tag}</div>
+                      </div>
+                    </div>
+                    {active && <span className="text-[10px] font-bold ui-accent-text">ACTIVE</span>}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pt-1 border-t border-white/15 flex items-center justify-between gap-2">
+              <span className="text-[11px] text-slate-300 font-medium">Surface Mode</span>
+              <button
+                type="button"
+                onClick={toggleColorMode}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/12 hover:bg-white/20 border border-white/25 text-[11px] font-semibold text-white cursor-pointer"
+              >
+                {colorMode === "dark" ? <Sun className="w-3.5 h-3.5 text-amber-300" /> : <Moon className="w-3.5 h-3.5 text-sky-300" />}
+                <span>{colorMode === "dark" ? "Switch to Light" : "Switch to Dark"}</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
