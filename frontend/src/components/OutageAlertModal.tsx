@@ -36,6 +36,7 @@ export const OutageAlertModal: React.FC<Props> = ({
   const [healError, setHealError] = useState<string | null>(null);
   const [trackedId, setTrackedId] = useState<string | null>(null);
   const [dismissedResolvedId, setDismissedResolvedId] = useState<string | null>(null);
+  const [stuckTooLong, setStuckTooLong] = useState<boolean>(false);
 
   // Remember the incident being fixed so once it transitions through Remediating -> Verifying -> Resolved, we keep showing Verification + Report in the popup
   useEffect(() => {
@@ -85,6 +86,16 @@ export const OutageAlertModal: React.FC<Props> = ({
     server?.status !== "Critical" &&
     displayInc?.severity !== "Critical" &&
     displayInc?.scenario !== "service_outage";
+
+  useEffect(() => {
+    const busy = displayInc?.status === "Remediating" || displayInc?.status === "Verifying";
+    if (!busy) {
+      setStuckTooLong(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setStuckTooLong(true), 20000);
+    return () => window.clearTimeout(timer);
+  }, [displayInc?.id, displayInc?.status]);
 
   // Audible chime when transitioning to Warning or Critical so live operators notice immediately
   useEffect(() => {
@@ -475,9 +486,30 @@ export const OutageAlertModal: React.FC<Props> = ({
             )}
 
             {targetInc?.status === "Remediating" || targetInc?.status === "Verifying" ? (
-              <div className="px-4 py-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[12.5px] font-semibold flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 animate-spin" />
-                <span>Fixing Website &amp; Checking Speed...</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="px-4 py-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[12.5px] font-semibold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 animate-spin" />
+                  <span>Fixing Website &amp; Checking Speed...</span>
+                </div>
+                {stuckTooLong && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setHealing(true);
+                      try {
+                        await api.demoReset();
+                        if (activeKey) setMinimizedForKey(activeKey);
+                      } catch (e: any) {
+                        setHealError(e?.message || "Force reset failed");
+                      } finally {
+                        setHealing(false);
+                      }
+                    }}
+                    className="btn-solid-cta px-3.5 py-2.5 rounded-lg bg-gradient-to-r from-[#E85D2A] to-[#F97316] text-white text-[12px] font-semibold cursor-pointer"
+                  >
+                    Force Restore Store
+                  </button>
+                )}
               </div>
             ) : canFixNow ? (
               <button

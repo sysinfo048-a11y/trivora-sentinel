@@ -527,6 +527,17 @@ async def poll_once() -> dict | None:
         if act_inc["status"] == "detected" and not act_inc.get("recommendation"):
             _schedule_diagnose(act_inc["id"], act_inc["type"], act_inc.get("evidence") or {})
 
+    # Unstick any orphaned executing/recovering incident whose background coroutine is no longer active
+    import lifecycle
+    running_ids = lifecycle.running_incident_ids()
+    now_watchdog = time.time()
+    for act_inc in db.active_incidents():
+        if act_inc["status"] in ("executing", "recovering") and act_inc["id"] not in running_ids:
+            age_s = now_watchdog - float(act_inc.get("updated_at") or act_inc["created_at"])
+            if age_s >= 30.0:
+                db.update_incident(act_inc["id"], status="diagnosed")
+                db.append_action(act_inc["id"], {"ts": now_watchdog, "step": "recover_state", "detail": "Returned stalled remediation to Awaiting Approval"})
+
     # Reconcile stale open alerts automatically if the target has been genuinely healthy for 3 consecutive polls
     deploy_slow = int(metrics_res.get("deploy_slow_ms") or 0)
     mem_pct_now = float(sample.get("mem_pct") or 0.0)
@@ -534,8 +545,13 @@ async def poll_once() -> dict | None:
     if not anomaly and _consecutive_slow == 0 and deploy_slow == 0 and probe_lat < 800.0 and mem_pct_now < runtime.mem_warn_pct and cpu_pct_now < 80.0:
         _consecutive_healthy += 1
         if _consecutive_healthy >= 3:
+            now_ts = time.time()
             for open_inc in db.list_incidents(20):
-                if open_inc["status"] in ("arming", "detected", "diagnosed", "predicted"):
+                age_s = now_ts - float(open_inc.get("updated_at") or open_inc["created_at"])
+                is_stuck_exec = open_inc["status"] in ("executing", "recovering") and (
+                    open_inc["id"] not in running_ids or age_s >= 12.0
+                )
+                if open_inc["status"] in ("arming", "detected", "diagnosed", "predicted") or is_stuck_exec:
                     now_ts = time.time()
                     ver = {
                         "recovered": True,

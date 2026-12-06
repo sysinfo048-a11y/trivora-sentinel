@@ -654,3 +654,48 @@ def test_detector_cpu_saturation_and_judge_control(monkeypatch):
     finally:
         object.__setattr__(settings, "demo_token", prev_tok)
 
+
+def test_stuck_executing_incident_reconciles_and_lifecycle_exception_unwinds(monkeypatch):
+    import collector  # noqa: E402
+    import executor  # noqa: E402
+    import lifecycle  # noqa: E402
+
+    collector.reset_counters()
+    monkeypatch.setattr(collector, "_schedule_diagnose", lambda *a, **k: None)
+
+    stuck = db.create_incident(settings.service_id, {"type": "cpu_saturation", "severity": "warning", "evidence": {}})
+    db.update_incident(stuck["id"], status="executing")
+
+    async def _ok_probe():
+        return {"ok": True, "status_code": 200, "items_count": 12, "latency_ms": 38.0}
+
+    async def _ok_metrics():
+        return {"mem_pct": 12.0, "mem_mb": 60.0, "cpu_pct": 2.0, "latency_ms": 38.0, "p95_latency_ms": 38.0, "requests": 10, "errors": 0, "deploy_slow_ms": 0, "deploy_version": "1.0"}
+
+    async def _ok_logs():
+        return {"lines": []}
+
+    monkeypatch.setattr(collector.victim_client, "probe_products", _ok_probe)
+    monkeypatch.setattr(collector.victim_client, "metrics", _ok_metrics)
+    monkeypatch.setattr(collector.victim_client, "logs", _ok_logs)
+
+    for _ in range(3):
+        asyncio.run(collector.poll_once())
+
+    reconciled = db.get_incident(stuck["id"])
+    assert reconciled is not None and reconciled["status"] == "recovered"
+
+    # Also verify run_incident unwinds cleanly + restores siblings on unexpected exception
+    parent = db.create_incident(settings.service_id, {"type": "cpu_saturation", "severity": "critical", "evidence": {}})
+    sibling = db.create_incident(settings.service_id, {"type": "latency_degradation", "severity": "warning", "evidence": {}})
+    db.update_incident(sibling["id"], status="executing")
+
+    async def _boom(*a, **k):
+        raise RuntimeError("transient transport boom")
+
+    monkeypatch.setattr(executor, "execute", _boom)
+    asyncio.run(lifecycle.run_incident(parent["id"], actor="operator"))
+    assert db.get_incident(parent["id"])["status"] == "failed"
+    assert db.get_incident(sibling["id"])["status"] == "diagnosed"
+    assert parent["id"] not in lifecycle.running_incident_ids()
+
