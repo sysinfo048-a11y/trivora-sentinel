@@ -485,7 +485,7 @@ export const HomePortalPage: React.FC<Omit<SharedNavProps, "activeView">> = (pro
             {data && (
               <div className="font-mono text-[11px] text-slate-300">
                 Live Tracked: <strong className="text-emerald-300">{data.kpis.autoHealedCount}</strong> fixes ·{" "}
-                <strong className="text-sky-300">{Math.round(data.kpis.downtimeAvoidedSec / 60)}m</strong> downtime saved
+                <strong className="text-sky-300">{Math.round((data.kpis.downtimeAvoidedSec ?? 0) / 60)}m</strong> downtime saved
               </div>
             )}
           </div>
