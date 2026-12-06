@@ -1027,8 +1027,8 @@ export function App() {
 
       {/* Main Content */}
       <div className="relative z-10 flex-1 flex flex-col min-w-0">
-        <header className="h-[54px] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4 glass-topbar">
-          <div className="flex items-center gap-2 flex-1 min-w-0">
+        <header className="min-h-[54px] px-3 sm:px-5 py-1.5 flex items-center justify-between gap-2 sm:gap-3 glass-topbar overflow-x-auto">
+          <div className="flex items-center gap-2 flex-1 min-w-[120px]">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
@@ -1037,7 +1037,7 @@ export function App() {
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div className="w-full max-w-[260px] h-8 px-2.5 rounded-[8px] bg-white/[0.09] border border-white/20 focus-within:border-white/40 flex items-center gap-2">
+            <div className="w-full min-w-[110px] max-w-[230px] h-8 px-2.5 rounded-[8px] bg-white/[0.09] border border-white/20 focus-within:border-white/40 flex items-center gap-2">
               <Search className="w-3.5 h-3.5 text-slate-300 shrink-0" />
               <input
                 id="sentinel-global-search"
@@ -1047,13 +1047,13 @@ export function App() {
                 placeholder="Search..."
                 className="w-full bg-transparent text-[12px] text-white placeholder:text-slate-300/70 focus:outline-none min-w-0"
               />
-              <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-white/15 border border-white/20 text-[10px] text-white shrink-0">
+              <span className="hidden lg:inline-block px-1.5 py-0.5 rounded bg-white/15 border border-white/20 text-[10px] text-white shrink-0">
                 ⌘ K
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 relative">
+          <div className="flex items-center gap-1.5 sm:gap-2 relative shrink-0">
             <button
               type="button"
               onClick={toggleVoiceControl}
@@ -1484,7 +1484,7 @@ export function App() {
                                     "reset_state";
                                   handleRemediate(activeInc.id, act, true);
                                 }}
-                                className="h-8 px-3.5 rounded-lg bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:brightness-110 text-white text-[12px] font-semibold shadow-[0_0_20px_rgba(232,93,42,0.45)] cursor-pointer"
+                                className="btn-solid-cta h-8 px-3.5 rounded-lg bg-gradient-to-r from-[#E85D2A] to-[#F97316] hover:brightness-110 text-white text-[12px] font-semibold shadow-[0_0_20px_rgba(232,93,42,0.45)] cursor-pointer"
                               >
                                 Fix Website Now
                               </button>

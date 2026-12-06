@@ -224,48 +224,76 @@ html.light-mode .glass-topbar {
 }
 
 html.light-mode .glass-inset {
-  background: rgba(241, 245, 249, 0.90) !important;
-  border-color: rgba(15, 23, 42, 0.10) !important;
+  background: rgba(241, 245, 249, 0.92) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
 }
 
 html.light-mode .text-white:not(.btn-solid-cta):not(.btn-solid-cta *),
+html.light-mode [class*="text-white/"]:not(.btn-solid-cta):not(.btn-solid-cta *),
 html.light-mode .text-slate-100:not(.btn-solid-cta *),
+html.light-mode [class*="text-slate-100"]:not(.btn-solid-cta *),
 html.light-mode .text-zinc-100:not(.btn-solid-cta *) {
   color: #0f172a !important;
 }
 
 html.light-mode .text-slate-200,
+html.light-mode [class*="text-slate-200"],
 html.light-mode .text-zinc-200,
-html.light-mode .text-zinc-300 {
-  color: #334155 !important;
+html.light-mode [class*="text-zinc-200"],
+html.light-mode .text-zinc-300,
+html.light-mode [class*="text-zinc-300"] {
+  color: #1e293b !important;
 }
 
 html.light-mode .text-slate-300,
+html.light-mode [class*="text-slate-300"],
 html.light-mode .text-slate-400,
+html.light-mode [class*="text-slate-400"],
 html.light-mode .text-zinc-400,
+html.light-mode [class*="text-zinc-400"],
 html.light-mode .text-zinc-500 {
   color: #475569 !important;
 }
 
-html.light-mode .text-emerald-300,
+html.light-mode input::placeholder,
+html.light-mode textarea::placeholder {
+  color: #64748b !important;
+  opacity: 1 !important;
+}
+
+html.light-mode .text-emerald-100,
+html.light-mode [class*="text-emerald-100"],
 html.light-mode .text-emerald-200,
-html.light-mode .text-emerald-400 {
-  color: #047857 !important;
+html.light-mode [class*="text-emerald-200"],
+html.light-mode .text-emerald-300,
+html.light-mode [class*="text-emerald-300"],
+html.light-mode .text-emerald-400,
+html.light-mode [class*="text-emerald-400"] {
+  color: #065f46 !important;
+}
+
+html.light-mode [class*="bg-emerald-400/"],
+html.light-mode [class*="bg-emerald-500/"] {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(5, 150, 105, 0.40) !important;
 }
 
 html.light-mode .text-sky-300,
+html.light-mode [class*="text-sky-300"],
 html.light-mode .text-sky-200,
 html.light-mode .text-sky-100 {
   color: #0369a1 !important;
 }
 
 html.light-mode .text-amber-300,
+html.light-mode [class*="text-amber-300"],
 html.light-mode .text-amber-200,
 html.light-mode .text-amber-100 {
-  color: #b45309 !important;
+  color: #92400e !important;
 }
 
 html.light-mode .text-red-300,
+html.light-mode [class*="text-red-300"],
 html.light-mode .text-red-200,
 html.light-mode .text-red-100,
 html.light-mode .text-red-400 {
@@ -275,7 +303,7 @@ html.light-mode .text-red-400 {
 html.light-mode .text-violet-200,
 html.light-mode .text-violet-100,
 html.light-mode .text-violet-300 {
-  color: #6d28d9 !important;
+  color: #5b21b6 !important;
 }
 
 html.light-mode .text-orange-100,
@@ -283,8 +311,30 @@ html.light-mode .text-orange-200 {
   color: #c2410c !important;
 }
 
+html.light-mode [class*="bg-white/"] {
+  background-color: rgba(15, 23, 42, 0.05) !important;
+}
+
+html.light-mode [class*="bg-slate-900"],
+html.light-mode [class*="bg-slate-950"],
+html.light-mode [class*="bg-[#191E1B]"],
+html.light-mode [class*="bg-[#141419]"] {
+  background-color: rgba(255, 255, 255, 0.94) !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12) !important;
+}
+
+html.light-mode [class*="bg-[#22222C]"] {
+  background-color: rgba(15, 23, 42, 0.10) !important;
+}
+
+html.light-mode [class*="bg-[#24120D]"] {
+  background-color: rgba(232, 93, 42, 0.14) !important;
+  color: #c2410c !important;
+}
+
 html.light-mode [class*="border-white/"] {
-  border-color: rgba(15, 23, 42, 0.13) !important;
+  border-color: rgba(15, 23, 42, 0.15) !important;
 }
 
 html.light-mode [class*="divide-white/"] > :not([hidden]) ~ :not([hidden]) {
