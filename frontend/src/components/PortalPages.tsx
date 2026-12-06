@@ -164,12 +164,57 @@ const PortalTopBar: React.FC<SharedNavProps> = ({
 
 export const HomePortalPage: React.FC<Omit<SharedNavProps, "activeView">> = (props) => {
   const { data, storeUrl, onEnterControlRoom, onGoLogin } = props;
+  const [selectedIndustry, setSelectedIndustry] = useState<number>(0);
   const liveSrv = data?.servers?.[0];
   const isHealthy = !liveSrv || liveSrv.status === "Healthy";
   const modelName = data?.settings?.aiModel || "gemma-4-31b-it";
   const latency = liveSrv?.responseMs ?? data?.kpis?.avgCpuLoad ?? 0;
   const mem = liveSrv?.memory ?? data?.kpis?.memoryUsage ?? 0;
   const cpu = liveSrv?.cpu ?? data?.kpis?.avgCpuLoad ?? 0;
+
+  const REAL_WORLD_CASES = [
+    {
+      tab: "E-Commerce & Flash Sales",
+      audience: "Online Store Founders, Retail Startups & Shoppers",
+      beforeProblem:
+        "During a flash sale, a bad config release slows /api/products to 2,000ms while /health still returns 200 OK.",
+      oldSolutionFail:
+        "Legacy pingers (UptimeRobot/Kubernetes liveness) stay green—or blindly restart containers again and again without reverting the broken deploy config.",
+      sentinelFix:
+        "Detects real catalog latency in ~3s, runs safe Step 1 reset, catches that verification still fails, pauses for human approval, rolls back deploy.json to v1.0, and verifies 3 consecutive checks.",
+    },
+    {
+      tab: "SaaS & FinTech APIs",
+      audience: "Seed/Series-A Engineering Teams Without 24/7 SREs",
+      beforeProblem:
+        "A hidden session-cache memory leak slowly pushes container RSS above 80% until worker processes freeze (504) or crash (503).",
+      oldSolutionFail:
+        "On-call developers wake up late, grep noisy logs containing customer emails/API keys, and lose 30+ minutes guessing which deployment broke.",
+      sentinelFix:
+        "Predicts exhaustion 5 minutes early via MAD trend slope, masks PII/secrets & prompt injections in sanitizer.py, cites ev-* proof IDs via Gemma 4, and logs every approval.",
+    },
+    {
+      tab: "EdTech & Exam Portals",
+      audience: "Universities, Assessment Platforms & Students",
+      beforeProblem:
+        "Thousands of students log in at exam start, saturating CPU above 90% and freezing question-bank endpoints mid-test.",
+      oldSolutionFail:
+        "Simple threshold alerts spam false alarms on 1-second spikes or fail silently while students hit timeout screens.",
+      sentinelFix:
+        "EWMA smoothing + MAD Z-scores separate genuine sustained saturation from short bursts, stabilize runtime state safely, and confirm recovery across 3 straight probes.",
+    },
+    {
+      tab: "Healthcare & Booking",
+      audience: "Clinics, Telehealth Apps & Patients",
+      beforeProblem:
+        "Sensitive patient logs mix with infrastructure errors; an unguarded AI bot reading raw logs risks leaking data or running unsafe commands.",
+      oldSolutionFail:
+        "Teams ban AI automation completely due to hallucination risks, leaving staff to resolve downtime manually.",
+      sentinelFix:
+        "Redacts emails/tokens/cards before LLM calls, allows only 4 safe actions behind human click confirmation + Kill Switch, and runs offline rule fallback if APIs drop.",
+    },
+  ];
+  const activeCase = REAL_WORLD_CASES[selectedIndustry];
 
   return (
     <div className="relative z-10 w-full flex-1 min-w-0 min-h-screen flex flex-col">
@@ -374,6 +419,76 @@ export const HomePortalPage: React.FC<Omit<SharedNavProps, "activeView">> = (pro
               <p className="text-[12px] text-slate-300 leading-relaxed">{card.desc}</p>
             </div>
           ))}
+        </section>
+
+        {/* Real-World Problem vs Old Solutions & Beneficiaries Explorer */}
+        <section
+          className="glass-card animate-float-reveal rounded-[16px] p-5 sm:p-6 space-y-5"
+          style={{ animationDelay: "360ms" }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-4">
+            <div>
+              <div className="text-[11px] font-mono font-bold ui-accent-text uppercase tracking-wider">
+                REAL-WORLD IMPACT &amp; INDUSTRY USE CASES
+              </div>
+              <h2 className="font-display text-[20px] sm:text-[22px] font-bold text-white mt-0.5">
+                What Problem It Solves, Why Old Tools Failed &amp; Who Benefits
+              </h2>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {REAL_WORLD_CASES.map((item, idx) => (
+                <button
+                  key={item.tab}
+                  type="button"
+                  onClick={() => setSelectedIndustry(idx)}
+                  className={`px-3 py-1.5 rounded-lg text-[11.5px] font-semibold border transition-all cursor-pointer ${
+                    selectedIndustry === idx
+                      ? "btn-solid-cta bg-gradient-to-r from-[#E85D2A] to-[#F97316] border-transparent text-white"
+                      : "bg-white/10 hover:bg-white/18 border-white/15 text-slate-200"
+                  }`}
+                >
+                  {item.tab}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="glass-inset rounded-xl p-4 space-y-2 border-l-4 border-l-red-400">
+              <div className="text-[10.5px] font-mono font-bold text-red-300 uppercase">
+                1. The Real-World Problem
+              </div>
+              <p className="text-[12.5px] text-slate-200 leading-relaxed">{activeCase.beforeProblem}</p>
+            </div>
+
+            <div className="glass-inset rounded-xl p-4 space-y-2 border-l-4 border-l-amber-400">
+              <div className="text-[10.5px] font-mono font-bold text-amber-300 uppercase">
+                2. Why Old Solutions Failed
+              </div>
+              <p className="text-[12.5px] text-slate-200 leading-relaxed">{activeCase.oldSolutionFail}</p>
+            </div>
+
+            <div className="glass-inset rounded-xl p-4 space-y-2 border-l-4 border-l-emerald-400">
+              <div className="text-[10.5px] font-mono font-bold text-emerald-300 uppercase">
+                3. How Trivora Sentinel Solves It
+              </div>
+              <p className="text-[12.5px] text-slate-200 leading-relaxed">{activeCase.sentinelFix}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-[12px]">
+            <div className="text-slate-300">
+              <strong className="ui-accent-text">Who Benefits Most:</strong>{" "}
+              <span className="text-white font-medium">{activeCase.audience}</span>
+            </div>
+            {data && (
+              <div className="font-mono text-[11px] text-slate-300">
+                Live Tracked: <strong className="text-emerald-300">{data.kpis.autoHealedCount}</strong> fixes ·{" "}
+                <strong className="text-sky-300">{Math.round(data.kpis.downtimeAvoidedSec / 60)}m</strong> downtime saved
+              </div>
+            )}
+          </div>
         </section>
 
         {/* Team Phoenix Footer Strip */}
