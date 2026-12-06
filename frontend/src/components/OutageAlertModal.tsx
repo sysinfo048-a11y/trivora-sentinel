@@ -56,7 +56,7 @@ export const OutageAlertModal: React.FC<Props> = ({
     trackedIncident && (trackedIncident.status === "Remediating" || trackedIncident.status === "Verifying" || trackedIncident.status === "Resolved")
       ? trackedIncident
       : incident ?? trackedIncident;
-  const serverIssue = server?.status === "Critical" || server?.status === "Warning";
+  const serverIssue = server?.status === "Critical";
   const severityKey = displayInc?.severity ?? server?.status ?? "Unknown";
   const activeKey = displayInc ? `${displayInc.id}:${displayInc.status}:${severityKey}` : serverIssue ? `live:${severityKey}` : null;
 
@@ -75,7 +75,7 @@ export const OutageAlertModal: React.FC<Props> = ({
   const shouldShow =
     Boolean(trackedIncident && trackedIncident.status === "Resolved") ||
     Boolean(trackedIncident && (trackedIncident.status === "Remediating" || trackedIncident.status === "Verifying")) ||
-    (incident && incident.status !== "Resolved" && incident.status !== "Rejected") ||
+    Boolean(incident && incident.status !== "Resolved" && incident.status !== "Rejected" && incident.status !== "Predicted") ||
     serverIssue;
 
   const isResolvedView = Boolean(displayInc && displayInc.status === "Resolved");

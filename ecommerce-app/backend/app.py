@@ -42,7 +42,9 @@ LOG_PATH = BASE_DIR / "ecommerce.log"
 DEPLOY_PATH = BASE_DIR / "deploy.json"
 ADMIN_TOKEN = os.getenv("VICTIM_ADMIN_TOKEN", "")
 MEM_LIMIT_MB = float(os.getenv("STORE_MEM_LIMIT_MB", "512.0"))
-AUTO_FAULT = os.getenv("AUTO_FAULT", "0") == "1"
+# Always boot with background auto-fault OFF (Render dashboard may cache legacy AUTO_FAULT=1).
+# Toggle Auto-Fault live from /control anytime when needed.
+AUTO_FAULT = os.getenv("BOOT_AUTO_FAULT", "0") == "1"
 AUTO_FIRST_S = float(os.getenv("AUTO_FIRST_S", "45"))
 AUTO_GAP_S = float(os.getenv("AUTO_GAP_S", "120"))
 FAULT_HOLD_S = float(os.getenv("FAULT_HOLD_S", "300"))
