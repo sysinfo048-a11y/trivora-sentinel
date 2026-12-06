@@ -43,6 +43,7 @@ import { api, getBasicAuth, getDemoToken, setBasicAuth, setDemoToken } from "./a
 import { AiEnginePanel } from "./components/AiEnginePanel";
 import { IncidentDrawer } from "./components/IncidentDrawer";
 import { OutageAlertModal } from "./components/OutageAlertModal";
+import { HomePortalPage, OperatorLoginPage } from "./components/PortalPages";
 import { ResourceUsagePanel } from "./components/ResourceUsagePanel";
 import { ResponseTimeChart } from "./components/ResponseTimeChart";
 import { SecondaryViews } from "./components/SecondaryViews";
@@ -108,6 +109,24 @@ export function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [activeNav, setActiveNav] = useState<NavKey>("dashboard");
+  const [pageView, setPageView] = useState<"home" | "login" | "ops">(() => {
+    if (typeof window === "undefined") return "home";
+    const p = window.location.pathname.toLowerCase();
+    if (p.startsWith("/login")) return "login";
+    if (p.startsWith("/dashboard") || p.startsWith("/ops")) return "ops";
+    return "home";
+  });
+  const navigatePage = useCallback((next: "home" | "login" | "ops") => {
+    setPageView(next);
+    try {
+      const targetPath = next === "home" ? "/" : next === "login" ? "/login" : "/dashboard";
+      if (window.location.pathname !== targetPath) {
+        window.history.replaceState(null, "", targetPath);
+      }
+    } catch {
+      // Ignore history restrictions
+    }
+  }, []);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [liveStreaming, setLiveStreaming] = useState<boolean>(true);
@@ -690,91 +709,39 @@ export function App() {
     [data, drawerServerId]
   );
 
-  if (loading || !data) {
+  const handleLoginSubmit = async () => {
+    setBasicAuth(basicUser, basicPass);
+    if (demoTokenInput.trim()) setDemoToken(demoTokenInput.trim());
+    setLoading(true);
+    await loadDashboard();
+    api
+      .getConfig()
+      .then((cfg) => {
+        if (cfg.storeUrl) setStoreUrl(cfg.storeUrl);
+        setKillSwitch(Boolean(cfg.killSwitch));
+        setReplayMode(Boolean(cfg.replayMode));
+        if (cfg.demoAuthRequired && !getDemoToken()) setShowTokenPrompt(true);
+      })
+      .catch(() => {});
+    navigatePage("ops");
+  };
+
+  if ((loading || !data) && !needsBasicAuth && pageView === "ops") {
     return (
       <div className="min-h-screen bg-[#09090B] flex flex-col items-center justify-center gap-3 p-6 text-center text-zinc-400 text-sm">
-        {needsBasicAuth ? (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setBasicAuth(basicUser, basicPass);
-              if (demoTokenInput.trim()) setDemoToken(demoTokenInput.trim());
-              setLoading(true);
-              await loadDashboard();
-              api
-                .getConfig()
-                .then((cfg) => {
-                  if (cfg.storeUrl) setStoreUrl(cfg.storeUrl);
-                  setKillSwitch(Boolean(cfg.killSwitch));
-                  setReplayMode(Boolean(cfg.replayMode));
-                  if (cfg.demoAuthRequired && !getDemoToken()) setShowTokenPrompt(true);
-                })
-                .catch(() => {});
-            }}
-            className="w-full max-w-sm bg-[#111114] border border-[#24242D] rounded-[12px] p-6 text-left space-y-3 shadow-2xl"
-          >
-            <div className="text-[15px] font-semibold text-white">Trivora Sentinel Sign-In</div>
-            <p className="text-[12px] text-zinc-400">
-              Enter your Render operator credentials (<code className="text-zinc-300">DASH_USER</code> / <code className="text-zinc-300">DASH_PASS</code>).
-            </p>
-            {loadError && <div className="text-[11.5px] text-amber-400">{loadError}</div>}
-            <div className="space-y-1">
-              <label className="text-[11px] text-zinc-400">Username</label>
-              <input
-                type="text"
-                value={basicUser}
-                onChange={(e) => setBasicUser(e.target.value)}
-                required
-                className="w-full h-9 px-3 rounded-md bg-[#0A0A0D] border border-[#25252E] text-xs text-white focus:outline-none focus:border-[#E85D2A]"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] text-zinc-400">Password (DASH_PASS)</label>
-              <input
-                type="password"
-                value={basicPass}
-                onChange={(e) => setBasicPass(e.target.value)}
-                required
-                className="w-full h-9 px-3 rounded-md bg-[#0A0A0D] border border-[#25252E] text-xs text-white focus:outline-none focus:border-[#E85D2A]"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] text-zinc-400">Control Token (DEMO_TOKEN, optional)</label>
-              <input
-                type="password"
-                value={demoTokenInput}
-                onChange={(e) => setDemoTokenInput(e.target.value)}
-                placeholder="For incident trigger / remediate actions"
-                className="w-full h-9 px-3 rounded-md bg-[#0A0A0D] border border-[#25252E] text-xs text-white focus:outline-none focus:border-[#E85D2A]"
-              />
-            </div>
+        <div className="w-8 h-8 rounded-full border-2 border-[#E85D2A] border-t-transparent animate-spin" />
+        <div>Connecting Project Sentinel to live Nuvé. telemetry...</div>
+        {loadError && (
+          <div className="space-y-2">
+            <div className="text-xs text-amber-400">{loadError}</div>
             <button
-              type="submit"
-              className="w-full py-2 rounded-md bg-[#E85D2A] hover:bg-[#d65020] text-white text-xs font-semibold cursor-pointer"
+              type="button"
+              onClick={loadDashboard}
+              className="px-3.5 py-1.5 rounded-md bg-[#181820] hover:bg-[#22222C] border border-[#2C2C38] text-xs text-zinc-200 cursor-pointer"
             >
-              Sign In to Control Plane
+              Retry Now
             </button>
-            {getBasicAuth() && (
-              <div className="text-[10.5px] text-zinc-500 text-center">Stored credentials updated on submit</div>
-            )}
-          </form>
-        ) : (
-          <>
-            <div className="w-8 h-8 rounded-full border-2 border-[#E85D2A] border-t-transparent animate-spin" />
-            <div>Connecting Project Sentinel to live Nuvé. telemetry...</div>
-            {loadError && (
-              <div className="space-y-2">
-                <div className="text-xs text-amber-400">{loadError}</div>
-                <button
-                  type="button"
-                  onClick={loadDashboard}
-                  className="px-3.5 py-1.5 rounded-md bg-[#181820] hover:bg-[#22222C] border border-[#2C2C38] text-xs text-zinc-200 cursor-pointer"
-                >
-                  Retry Now
-                </button>
-              </div>
-            )}
-          </>
+          </div>
         )}
       </div>
     );
@@ -825,6 +792,45 @@ export function App() {
         />
       </div>
 
+      {needsBasicAuth || pageView === "login" ? (
+        <OperatorLoginPage
+          data={data}
+          storeUrl={storeUrl}
+          colorMode={colorMode}
+          toggleColorMode={toggleColorMode}
+          currentTheme={currentThemeObj}
+          onOpenThemeMenu={() => setShowThemeMenu((v) => !v)}
+          onGoHome={() => navigatePage("home")}
+          onGoLogin={() => navigatePage("login")}
+          onEnterControlRoom={() => {
+            if (!needsBasicAuth && data) navigatePage("ops");
+          }}
+          basicUser={basicUser}
+          setBasicUser={setBasicUser}
+          basicPass={basicPass}
+          setBasicPass={setBasicPass}
+          demoTokenInput={demoTokenInput}
+          setDemoTokenInput={setDemoTokenInput}
+          needsBasicAuth={needsBasicAuth}
+          loadError={loadError}
+          hasStoredAuth={Boolean(getBasicAuth())}
+          onSubmitCredentials={handleLoginSubmit}
+          onContinueDemo={() => navigatePage("ops")}
+        />
+      ) : pageView === "home" || !data ? (
+        <HomePortalPage
+          data={data}
+          storeUrl={storeUrl}
+          colorMode={colorMode}
+          toggleColorMode={toggleColorMode}
+          currentTheme={currentThemeObj}
+          onOpenThemeMenu={() => setShowThemeMenu((v) => !v)}
+          onGoHome={() => navigatePage("home")}
+          onGoLogin={() => navigatePage("login")}
+          onEnterControlRoom={() => navigatePage("ops")}
+        />
+      ) : (
+        <>
       {/* Mobile Slide-Over Navigation Drawer */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex bg-black/55 backdrop-blur-sm">
@@ -923,7 +929,12 @@ export function App() {
         } shrink-0 glass-sidebar flex-col transition-all duration-200 select-none`}
       >
         <div className="h-[54px] px-3.5 border-b border-white/15 flex items-center justify-between">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => navigatePage("home")}
+            title="Return to Trivora Sentinel Homepage"
+            className="flex items-center gap-2.5 min-w-0 cursor-pointer text-left"
+          >
             <div className="w-7 h-7 rounded-[7px] bg-gradient-to-br from-[#F97316] to-[#E85D2A] flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(249,115,22,0.5)]">
               <Zap className="w-3.5 h-3.5 text-white fill-white" />
             </div>
@@ -932,7 +943,7 @@ export function App() {
                 Trivora Sentinel
               </span>
             )}
-          </div>
+          </button>
           <button
             type="button"
             onClick={() => setSidebarCollapsed((v) => !v)}
@@ -1103,6 +1114,25 @@ export function App() {
                 <Moon className="w-3.5 h-3.5 text-sky-300" />
               )}
               <span className="hidden sm:inline">{colorMode === "dark" ? "Light" : "Dark"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigatePage("home")}
+              className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/18 border border-white/20 text-[11px] font-semibold text-white cursor-pointer"
+              title="Open Homepage"
+            >
+              <Home className="w-3 h-3" />
+              <span>Home</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigatePage("login")}
+              className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/18 border border-white/20 text-[11px] font-semibold text-white cursor-pointer"
+              title="Open Operator Login Page"
+            >
+              <span>Login</span>
             </button>
 
             <button
@@ -2379,6 +2409,49 @@ export function App() {
         </div>
       )}
 
+      {/* Critical Outage Alert Screen when Website is Down */}
+      <OutageAlertModal
+        incident={
+          data.incidents.find(
+            (i) => i.severity === "Critical" && i.status !== "Resolved" && i.status !== "Rejected"
+          ) ??
+          data.incidents.find((i) => i.status !== "Resolved" && i.status !== "Rejected") ??
+          null
+        }
+        incidents={data.incidents}
+        server={data.servers[0] ?? null}
+        forceOpenKey={alertOpenNonce}
+        onHealNow={async (incId) => {
+          const targetInc = data.incidents.find((i) => i.id === incId);
+          const nextAct =
+            targetInc?.recommendedActions.find((a) => a.status === "recommended")?.id ??
+            targetInc?.recommendedActions[0]?.id ??
+            "reset_state";
+          await handleRemediate(incId, nextAct, true);
+        }}
+        onOpenFullDrawer={openIncidentInspect}
+      />
+
+      {/* TRIVORA AI Operations Chatbot Agent (Frontend + API-Key Ready) */}
+      <TrivoraChat
+        geminiConfigured={data.settings.geminiConfigured}
+        onHealIncident={async (incId) => {
+          const targetInc = data.incidents.find((i) => i.id === incId);
+          const nextAct =
+            targetInc?.recommendedActions.find((a) => a.status === "recommended")?.id ??
+            targetInc?.recommendedActions[0]?.id ??
+            "reset_state";
+          await handleRemediate(incId, nextAct, true);
+        }}
+        onOpenIncident={(incId) => {
+          const found = data.incidents.find((i) => i.id === incId);
+          if (found) openIncidentInspect(found);
+        }}
+        onApiKeySaved={loadDashboard}
+      />
+        </>
+      )}
+
       {showThemeMenu && (
         <div
           className="fixed inset-0 z-50"
@@ -2445,47 +2518,6 @@ export function App() {
           </div>
         </div>
       )}
-
-      {/* Critical Outage Alert Screen when Website is Down */}
-      <OutageAlertModal
-        incident={
-          data.incidents.find(
-            (i) => i.severity === "Critical" && i.status !== "Resolved" && i.status !== "Rejected"
-          ) ??
-          data.incidents.find((i) => i.status !== "Resolved" && i.status !== "Rejected") ??
-          null
-        }
-        incidents={data.incidents}
-        server={data.servers[0] ?? null}
-        forceOpenKey={alertOpenNonce}
-        onHealNow={async (incId) => {
-          const targetInc = data.incidents.find((i) => i.id === incId);
-          const nextAct =
-            targetInc?.recommendedActions.find((a) => a.status === "recommended")?.id ??
-            targetInc?.recommendedActions[0]?.id ??
-            "reset_state";
-          await handleRemediate(incId, nextAct, true);
-        }}
-        onOpenFullDrawer={openIncidentInspect}
-      />
-
-      {/* TRIVORA AI Operations Chatbot Agent (Frontend + API-Key Ready) */}
-      <TrivoraChat
-        geminiConfigured={data.settings.geminiConfigured}
-        onHealIncident={async (incId) => {
-          const targetInc = data.incidents.find((i) => i.id === incId);
-          const nextAct =
-            targetInc?.recommendedActions.find((a) => a.status === "recommended")?.id ??
-            targetInc?.recommendedActions[0]?.id ??
-            "reset_state";
-          await handleRemediate(incId, nextAct, true);
-        }}
-        onOpenIncident={(incId) => {
-          const found = data.incidents.find((i) => i.id === incId);
-          if (found) openIncidentInspect(found);
-        }}
-        onApiKeySaved={loadDashboard}
-      />
     </div>
   );
 }
