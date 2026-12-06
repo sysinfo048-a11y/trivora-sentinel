@@ -382,10 +382,50 @@ html.light-mode ::-webkit-scrollbar-thumb {
   background: rgba(15, 23, 42, 0.25);
 }
 
+@keyframes meterSweep {
+  0% { transform: translateX(-110%); opacity: 0.15; }
+  45% { opacity: 0.55; }
+  100% { transform: translateX(220%); opacity: 0.1; }
+}
+
+@keyframes radarSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ekgBeat {
+  0%, 100% { stroke-dashoffset: 0; opacity: 0.85; }
+  50% { stroke-dashoffset: -44; opacity: 1; }
+}
+
+.meter-slot-empty {
+  background-color: rgba(255, 255, 255, 0.13);
+}
+
+html.light-mode .meter-slot-empty {
+  background-color: rgba(15, 23, 42, 0.10);
+}
+
+.meter-sweep-bar {
+  animation: meterSweep 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.radar-spin-slow {
+  animation: radarSpinSlow 9s linear infinite;
+}
+
+.ekg-trace-anim {
+  stroke-dasharray: 22 6;
+  animation: ekgBeat 2.2s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-view-enter,
   .animate-card-enter,
-  .animate-aura-drift {
+  .animate-aura-drift,
+  .meter-sweep-bar,
+  .radar-spin-slow,
+  .ekg-trace-anim {
     animation: none;
   }
 }

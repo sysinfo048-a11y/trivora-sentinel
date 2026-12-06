@@ -1924,6 +1924,7 @@ export function App() {
                   <ResourceUsagePanel
                     usage={data.resourceUsage}
                     anomalies={data.minorAnomalies}
+                    server={data.servers[0]}
                     onInspectAnomaly={openServerInspect}
                   />
                 </div>

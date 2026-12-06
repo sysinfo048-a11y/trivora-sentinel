@@ -349,6 +349,9 @@ class StoreRuntime:
         disk_pct = round(psutil.disk_usage(str(BASE_DIR)).percent, 1)
         deploy = load_deploy()
         p95 = self._p95_latency_ms()
+        cutoff_net = time.time() - 12.0
+        recent_reqs = sum(1 for r in list(self.request_log)[-200:] if r.get("ts", 0) >= cutoff_net)
+        real_net = round(min(50.0, recent_reqs * 0.22 + self.in_flight * 1.4 + 0.6), 2)
         return {
             "mem_pct": mem_pct,
             "mem_mb": rss_mb,
@@ -365,7 +368,7 @@ class StoreRuntime:
             "error_count": self.error_count,
             "in_flight": self.in_flight,
             "disk_pct": disk_pct,
-            "net_mbps": round(min(50.0, len(self.request_log) * 0.04 + 0.8), 2),
+            "net_mbps": real_net,
             "uptime_s": round(time.time() - self.started_at, 1),
             "threads": _PROC.num_threads(),
             "deploy_slow_ms": int(deploy.get("slow_ms", 0)),
